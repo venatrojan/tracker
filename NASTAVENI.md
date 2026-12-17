@@ -74,7 +74,7 @@ jen když není uložený check-in. V check-inu jde dát „Připomenout za hodi
 
 ## Po změně funkcí (17. 12. 2026)
 
-- [ ] Znovu nasadit funkce kvůli čtení víc screenshotů najednou (TrainHeroic a čas u obrazovky):
+- [x] Znovu nasadit funkce kvůli čtení víc screenshotů najednou (TrainHeroic a čas u obrazovky):
   ```bash
   cd tracker && git pull && firebase deploy --only functions:tracker
   ```
