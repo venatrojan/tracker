@@ -30,9 +30,6 @@
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 
 html { overflow-x: hidden; color-scheme: dark; }
-/* iOS 26: u stránky kratší než obrazovka posadí fixní spodní lištu výš (černý pruh pod ní).
-   Stránka je proto vždy o pixel vyšší než celá obrazovka, jako dlouhý Dnešek, kde lišta sedí správně. */
-body { min-height: calc(100lvh + 1px); }
 html, body {
   min-height: 100%;
   background-color: var(--bg);
@@ -44,6 +41,10 @@ html, body {
   letter-spacing: var(--track);
   -webkit-font-smoothing: antialiased;
 }
+
+/* iOS 26: u stránky kratší než obrazovka posadí fixní spodní lištu výš (černý pruh pod ní).
+   Stránka je proto vždy o pixel vyšší než celá obrazovka, jako dlouhý Dnešek, kde lišta sedí správně. */
+body { min-height: calc(100lvh + 1px); }
 
 button, input, textarea, select { font: inherit; color: inherit; letter-spacing: inherit; }
 button { background: none; border: 0; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
