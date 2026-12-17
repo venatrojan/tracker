@@ -55,7 +55,8 @@ Platí, dokud je Václav nezmění. Při změně uprav i tenhle seznam.
 - Bez build kroku: klasické skripty v pevném pořadí (`util`, `store`, `cloud`, `app`, `views/*`, `main`),
   globální funkce, obrazovky v registru `VIEWS`, akce přes `data-act` a `ACTIONS`.
 - Firebase compat SDK 10.12.5, přihlášení e-mailem a heslem (stejný účet jako Kávový deník), offline persistence.
-- Data pod `tracker/{uid}`: podkolekce `days/{RRRR-MM-DD}`, `activities/{id}`, `tasks/{id}`, `push/{id}`, `meta/notify`,
+- Data pod `tracker/{uid}`: podkolekce `days/{RRRR-MM-DD}`, `activities/{id}`, `tasks/{id}`, `matches/{id}` (rozpis zápasů),
+  `weeks/{pondělí}` (cíle týdne, AI shrnutí), `push/{id}`, `meta/notify`,
   `meta/ai`; nastavení v kořenovém dokumentu (`settings`, `settingsUpdatedAt`).
 - Firestore pravidla (přidal Václav): `match /tracker/{uid}/{document=**} { allow read, write: if request.auth != null && request.auth.uid == uid; }`
 - Nejdřív lokálně (`localStorage` `tracker_data_v1`), zápisy bez přihlášení čekají ve frontě a po přihlášení
@@ -64,7 +65,7 @@ Platí, dokud je Václav nezmění. Při změně uprav i tenhle seznam.
   v panelu zespodu (měsíc a rok přes `input type=month`, tečka u dnů s check-inem). Upravit jde dnešek a 2 dny
   zpátky (`dayEditable`), starší dny jen ke čtení.
 - Štítky místo (Praha, Liberec, cesta), partner a zkouškové se přenášejí do dalších dnů, dokud se nezmění.
-- Spodní lišta Dnešek | Úkoly | Check-in, Nastavení je podobrazovka z ikonky vpravo nahoře na Dnešku.
+- Spodní lišta Dnešek | Úkoly | Check-in | Přehledy, Nastavení je podobrazovka z ikonky vpravo nahoře na Dnešku.
 - Pocit 1–10 (`moodScale: 10`, starší 1–5 přepočítá `migrateMood`). Notifikace otevírá `?go=mood`.
 - Whoop se ukládá ke dni jako `whoop: { recovery, sleepMin, strain, steps }`, dlaždice a checklist ho čtou, až bude.
 - Kávový deník: čte se `users/{uid}` → `coffees[].brews[].createdAt`, snímek se uloží ke dni při check-inu.
@@ -73,6 +74,8 @@ Platí, dokud je Václav nezmění. Při změně uprav i tenhle seznam.
 - Node 24 (podpora do 4/2028), ESM, firebase-functions v2, region `europe-west1`, codebase `tracker`, `maxInstances: 2`.
   Nasazuje se jen `firebase deploy --only functions:tracker`; `firebase.json` neobsahuje Firestore pravidla,
   aby je nasazení nepřepsalo.
+- `weeklySummary`: AI shrnutí týdne ze spočítaných čísel (posílá je frontend), vrací text a 1–3 návrhy cílů; počítá se do stejného denního limitu.
+- Večer před zápasem z rozpisu (21:00) notifikace s cílem spánku, `meta/notify.matchSent`.
 - `readScreenshot`: model `claude-haiku-5-5`, strukturovaný výstup (zod), jen pro `OWNER_UID`, max 30 volání denně.
   Obrázek se v prohlížeči zmenší na max. 1568 px (JPEG). Výsledek se vždy ukáže k potvrzení, nic se neuloží samo.
 - Notifikace: web-push s VAPID, `notifyTick` každých 15 min (Europe/Prague). Ráno jen bez vyplněného pocitu nebo s nehotovými úkoly do dneška,

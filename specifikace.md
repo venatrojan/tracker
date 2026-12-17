@@ -167,7 +167,7 @@ Firestore, jeden uživatel. Klíčem denního záznamu je datum `YYYY-MM-DD`.
 | `activities/{id}` | datum, odkaz na Whoop workout (nebo ruční), typ, náročnost 1–10, poznámka; u zápasu soutěž, soupeř, doma/venku, výsledek, minuty, inkasované góly, hodnocení, pocit; u posilovny délka, celkem kg a cviky ze screenshotů (série i na čas, rozcvička jako jeden řádek) |
 | `tasks/{id}` | název, termín (datum), hotovo, kdy odškrtnuto |
 | `whoop/{datum}` | stažená data: recovery, HRV, klidový tep, spánek, strain, kroky (kopie kvůli rychlým statistikám) |
-| `weeks/{rok-týden}` | posilovna (počet), 1–3 vlastní cíle se stavem splněno / částečně / ne, AI shrnutí |
+| `weeks/{pondělí RRRR-MM-DD}` | posilovna (počet), 1–3 vlastní cíle se stavem splněno / částečně / ne, AI shrnutí |
 | `matches/{id}` | rozpis zápasů: datum, čas, soupeř, soutěž, doma/venku; odkaz na aktivitu po odehrání |
 | `experiments/{id}` | pokus: název, faktor, začátek, konec |
 | `settings` | cíle a limity, seznam štítků, čas notifikací |
@@ -203,13 +203,13 @@ K 1. 1. musí běžet všechno, co sbírá data. Přehledy mohou přijít v ledn
 
 Přehledy dostanou vlastní záložku: Dnešek | Úkoly | Check-in | Přehledy. Pořadí podle toho, kolik bude dat.
 
-*3a – leden (s přípravou)*
+*3a – leden (s přípravou)* – kód hotový 17. 12. 2026, AI části fungují po nasazení funkcí (NASTAVENI.md)
 
-- [ ] Záložka Přehledy ve spodní liště
-- [ ] Rozpis zápasů: screenshot (is.fotbal, Flashscore, rozpis přípravy) → AI vytáhne datum, čas, soupeře, soutěž, doma/venku → potvrzení; zápasy jdou ručně upravit a přidat
-- [ ] Check-in u zápasu z rozpisu předvyplní soupeře, soutěž a doma/venku; večer před zápasem připomínka s cílem spánku
-- [ ] Nedělní týden: mřížka checklistu, procento splnění, „nikdy nevynech dvakrát“, posilovna, vlastní cíle, průměr spánku, recovery a kroků, rozptyl času usínání; AI shrnutí (fakta s lehkým trenérským tónem) s návrhem cílů na další týden k potvrzení
-- [ ] Export do CSV a záloha všech dat v JSON
+- [x] Záložka Přehledy ve spodní liště
+- [x] Rozpis zápasů: screenshot (is.fotbal, Flashscore, rozpis přípravy) → AI vytáhne datum, čas, soupeře, soutěž, doma/venku → potvrzení; zápasy jdou ručně upravit a přidat
+- [x] Check-in u zápasu z rozpisu předvyplní soupeře, soutěž a doma/venku; večer před zápasem připomínka s cílem spánku
+- [x] Nedělní týden: mřížka checklistu, procento splnění, „nikdy nevynech dvakrát“, posilovna, vlastní cíle, průměr spánku, recovery a kroků, rozptyl času usínání; AI shrnutí (fakta s lehkým trenérským tónem) s návrhem cílů na další týden k potvrzení
+- [x] Export do CSV a záloha všech dat v JSON (dny, aktivity, série posilovny, úkoly, zápasy, cíle týdnů)
 
 *3b – únor*
 

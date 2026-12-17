@@ -1,7 +1,7 @@
 'use strict';
 
 // ==================== Data: localStorage + Firestore ====================
-// Data trackeru leží pod tracker/{uid}: podkolekce days, activities, tasks; nastavení v samotném dokumentu.
+// Data trackeru leží pod tracker/{uid}: podkolekce days, activities, tasks, matches, weeks; nastavení v samotném dokumentu.
 // Kávový deník (users/{uid}) se jen čte, nikdy se do něj nezapisuje.
 
 const firebaseConfig = {
@@ -32,6 +32,7 @@ const LS_KEY = 'tracker_data_v1';
 const DEFAULT_SETTINGS = {
   goals: { steps: 10000, socialMin: 120, sleepH: 8, activityMin: 20 },
   customTags: [], // [{ id, name }]
+  team: '',       // vlastní tým, podle něj AI v rozpisu pozná soupeře a doma/venku
   notify: { morning: '09:00', evening: '22:00' }
 };
 
@@ -42,6 +43,8 @@ const store = {
   days: {},          // 'YYYY-MM-DD' -> záznam dne
   activities: {},    // id -> aktivita
   tasks: {},         // id -> úkol { title, due: 'YYYY-MM-DD', done, doneAt }
+  matches: {},       // id -> zápas z rozpisu { date, time, opponent, competition, venue }
+  weeks: {},         // pondělí 'YYYY-MM-DD' -> { goals: [{ id, title, done, result }], summary: { text, goals, at } }
   settings: clone(DEFAULT_SETTINGS),
   settingsUpdatedAt: 0,
   dirty: {}          // změny udělané bez přihlášení: 'days/x' -> true | 'activities/x' -> 'delete' | 'settings' -> true
@@ -54,6 +57,7 @@ function mergeSettings(s) {
   if (s && typeof s === 'object') {
     out.goals = { ...out.goals, ...(s.goals || {}) };
     out.notify = { ...out.notify, ...(s.notify || {}) };
+    if (typeof s.team === 'string') out.team = s.team;
     if (Array.isArray(s.customTags)) out.customTags = s.customTags.filter(t => t && t.id && t.name);
   }
   return out;
@@ -66,6 +70,8 @@ function loadLocal() {
     store.days = raw.days || {};
     store.activities = raw.activities || {};
     store.tasks = raw.tasks || {};
+    store.matches = raw.matches || {};
+    store.weeks = raw.weeks || {};
     store.settings = mergeSettings(raw.settings);
     store.settingsUpdatedAt = raw.settingsUpdatedAt || 0;
     store.dirty = raw.dirty || {};
@@ -238,12 +244,51 @@ function tasksForToday() {
     .sort((a, b) => a.due.localeCompare(b.due) || (a.createdAt || 0) - (b.createdAt || 0));
 }
 
+// ---- Rozpis zápasů ----
+function saveMatch(m) {
+  const rec = { ...m, id: m.id || newId(), updatedAt: Date.now() };
+  if (!rec.createdAt) rec.createdAt = Date.now();
+  store.matches[rec.id] = rec;
+  saveLocal();
+  cloudWrite('matches/' + rec.id, rec);
+  return rec;
+}
+
+function deleteMatch(id) {
+  delete store.matches[id];
+  saveLocal();
+  cloudWrite('matches/' + id, null);
+}
+
+function matchesSorted() {
+  return Object.values(store.matches).sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')));
+}
+
+function matchOn(key) {
+  return matchesSorted().find(m => m.date === key) || null;
+}
+
+// ---- Týdny (klíč = pondělí): vlastní cíle a AI shrnutí ----
+function getWeek(key) {
+  return store.weeks[key] || { week: key, goals: [] };
+}
+
+function updateWeek(key, patch) {
+  const w = { ...getWeek(key), ...patch, week: key, updatedAt: Date.now() };
+  store.weeks[key] = w;
+  saveLocal();
+  cloudWrite('weeks/' + key, w);
+  return w;
+}
+
 // ---- Smazání dat do zvoleného dne včetně (nastavení a Kávový deník zůstávají) ----
 function dataUpTo(key) {
   return {
     days: Object.keys(store.days).filter(k => k <= key),
     activities: Object.keys(store.activities).filter(id => store.activities[id].date <= key),
-    tasks: Object.keys(store.tasks).filter(id => store.tasks[id].due <= key)
+    tasks: Object.keys(store.tasks).filter(id => store.tasks[id].due <= key),
+    matches: Object.keys(store.matches).filter(id => store.matches[id].date <= key),
+    weeks: Object.keys(store.weeks).filter(k => k <= key)
   };
 }
 
@@ -349,6 +394,8 @@ if (fbAuth && fbDb) {
     sync.unsubs.push(root.collection('days').onSnapshot(s => applySnapshot('days', s), onSyncError));
     sync.unsubs.push(root.collection('activities').onSnapshot(s => applySnapshot('activities', s), onSyncError));
     sync.unsubs.push(root.collection('tasks').onSnapshot(s => applySnapshot('tasks', s), onSyncError));
+    sync.unsubs.push(root.collection('matches').onSnapshot(s => applySnapshot('matches', s), onSyncError));
+    sync.unsubs.push(root.collection('weeks').onSnapshot(s => applySnapshot('weeks', s), onSyncError));
     sync.unsubs.push(root.onSnapshot(snap => {
       const r = snap.exists ? snap.data() : null;
       if (r && (r.settingsUpdatedAt || 0) > store.settingsUpdatedAt) {

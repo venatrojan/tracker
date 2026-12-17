@@ -20,7 +20,7 @@ function openFromNotification(go) {
   if (go === 'mood') openMood();
 }
 const startGo = new URLSearchParams(window.location.search).get('go');
-if (startGo === 'checkin' || startGo === 'today' || startGo === 'tasks') ui.stack = [{ view: startGo }];
+if (startGo === 'checkin' || startGo === 'today' || startGo === 'tasks' || startGo === 'stats') ui.stack = [{ view: startGo }];
 render();
 if (startGo === 'mood') openMood();
 if ('serviceWorker' in navigator) {

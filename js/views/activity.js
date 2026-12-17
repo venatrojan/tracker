@@ -43,6 +43,7 @@ VIEWS.activity = {
   title: r => r.draft.id ? 'Upravit aktivitu' : 'Nová aktivita',
   render(r) {
     const a = r.draft;
+    prefillFromSchedule(a);
     const t = a.type;
     const note = fieldHtml('af_note', 'Poznámka', `<textarea id="af_note" class="input" rows="2" data-field="note">${esc(a.note || '')}</textarea>`);
     const intensity = `<div class="stack-8"><span class="t-muted">Náročnost</span>${scaleHtml('afSet', 'intensity', 10, a.intensity || null)}</div>`;
