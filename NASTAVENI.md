@@ -69,7 +69,7 @@ Odhad: Haiku 5.5 stojí 0,10 USD za milion vstupních tokenů, jeden screenshot 
 12. Nastavení → **Zapnout notifikace** → Povolit → **Zkušební**. Do pár sekund má přijít notifikace.
 13. V check-inu zkus nahrát screenshot času u obrazovky (Nastavení iPhonu → Čas u obrazovky → Zobrazit veškerou aktivitu).
 
-Notifikace: ráno v nastavený čas (výchozí 9:00), jen když ještě není vyplněný pocit; večer (výchozí 22:00),
+Notifikace: ráno v nastavený čas (výchozí 9:00), jen když ještě není vyplněný pocit; večer (výchozí 22:15, po tréninku z Whoopu nejdřív 2 h 15 min po jeho konci),
 jen když není uložený check-in. V check-inu jde dát „Připomenout za hodinu“.
 
 ## Po změně funkcí (17. 12. 2026)
@@ -143,5 +143,6 @@ Whoop hodnoty budou „–“, dokud nebude napojený Whoop (sekce E).
     webhook ověřuje podpis a callback jednorázový kód).
 17. Na iPhonu: Tracker → Nastavení → **Whoop** → Připojit Whoop → přihlásit se a povolit. Ukáže se
     „Whoop je připojený“, stránku zavři. V Nastavení pak má být „Připojeno. Naposledy staženo …“.
-18. Druhý den ráno zkontroluj: dlaždice Recovery, Spánek, Strain na Dnešku, kroky a spánek v checklistu,
+18. V Nastavení → Notifikace přepiš Večer na **22:15** (uložený čas má přednost před novým výchozím).
+19. Druhý den ráno zkontroluj: dlaždice Recovery, Spánek, Strain na Dnešku, kroky a spánek v checklistu,
     ranní notifikace hned po probuzení a večer v check-inu otázka na trénink.

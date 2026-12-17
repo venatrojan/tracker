@@ -71,11 +71,28 @@ export function morningMessage(day, tasks, key) {
 
 // Rozhodne, které notifikace teď poslat. meta = stav posílání, day = dnešní záznam,
 // tasks = nehotové úkoly, match = zítřejší zápas z rozpisu. Vrací { send: [zprávy], patch: změny meta }.
-export function decideNotifications({ now, settings, meta, day, tasks, match }) {
+// Minuty od začátku dne (4:00), aby šly porovnat i časy po půlnoci
+const dayMin = hhmm => (Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5)) + 20 * 60) % (24 * 60);
+
+// Čas večerní připomínky: nastavený čas, ale po tréninku z Whoopu (delším než hranice aktivit)
+// nejdřív 2 h 15 min po jeho konci, ať dorazí až doma. Platí pozdější z obou.
+export const AFTER_WORKOUT_MIN = 135;
+export function eveningTime(settings, whoop) {
+  const evening = (settings && settings.notify && settings.notify.evening) || '22:15';
+  const minLen = (settings && settings.goals && settings.goals.activityMin) ?? 20;
+  let at = evening;
+  ((whoop && whoop.workouts) || []).filter(w => w.end && w.min >= minLen).forEach(w => {
+    const t = pragueNow(new Date(Date.parse(w.end) + AFTER_WORKOUT_MIN * 60e3)).hhmm;
+    if (dayMin(t) > dayMin(at)) at = t;
+  });
+  return at;
+}
+
+export function decideNotifications({ now, settings, meta, day, tasks, match, whoop }) {
   const { key, hhmm } = pragueNow(new Date(now));
   const notify = (settings && settings.notify) || {};
   const morning = notify.morning || '09:00';
-  const evening = notify.evening || '22:00';
+  const evening = eveningTime(settings, whoop);
   const m = meta || {};
   const d = day || {};
   const send = [];
@@ -94,7 +111,7 @@ export function decideNotifications({ now, settings, meta, day, tasks, match }) 
 
   const snoozed = m.snoozeUntil && now < m.snoozeUntil;
   const snoozeDue = m.snoozeUntil && now >= m.snoozeUntil;
-  const eveningDue = (hhmm >= evening || hhmm < '04:00') && m.eveningSent !== key;
+  const eveningDue = dayMin(hhmm) >= dayMin(evening) && m.eveningSent !== key;
   if (!d.checkinDone && !snoozed && (snoozeDue || eveningDue)) {
     send.push(MESSAGES.evening);
     patch.eveningSent = key;

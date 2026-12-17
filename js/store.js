@@ -33,7 +33,7 @@ const DEFAULT_SETTINGS = {
   goals: { steps: 10000, socialMin: 120, sleepH: 8, gymWeek: 3, activityMin: 20 },
   customTags: [], // [{ id, name }]
   team: '',       // vlastní tým, podle něj AI v rozpisu pozná soupeře a doma/venku
-  notify: { morning: '09:00', evening: '22:00' }
+  notify: { morning: '09:00', evening: '22:15' }
 };
 
 // Štítky, které se přenášejí z předchozího dne, a jejich výchozí hodnoty

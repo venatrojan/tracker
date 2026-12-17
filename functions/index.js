@@ -225,10 +225,11 @@ export const notifyTick = onSchedule({ schedule: 'every 15 minutes', timeZone: '
   const now = Date.now();
   const { key } = pragueNow(new Date(now));
   const metaRef = root.collection('meta').doc('notify');
-  const [rootSnap, metaSnap, daySnap, tasksSnap, matchSnap] = await Promise.all([
+  const [rootSnap, metaSnap, daySnap, tasksSnap, matchSnap, whoopSnap] = await Promise.all([
     root.get(), metaRef.get(), root.collection('days').doc(key).get(),
     root.collection('tasks').where('done', '==', false).get(),
-    root.collection('matches').where('date', '==', addDayKey(key, 1)).limit(1).get()
+    root.collection('matches').where('date', '==', addDayKey(key, 1)).limit(1).get(),
+    root.collection('whoop').doc(key).get()
   ]);
   const { send, patch } = decideNotifications({
     now,
@@ -236,7 +237,8 @@ export const notifyTick = onSchedule({ schedule: 'every 15 minutes', timeZone: '
     meta: metaSnap.exists ? metaSnap.data() : null,
     day: daySnap.exists ? daySnap.data() : null,
     tasks: tasksSnap.docs.map(doc => doc.data()),
-    match: matchSnap.empty ? null : matchSnap.docs[0].data()
+    match: matchSnap.empty ? null : matchSnap.docs[0].data(),
+    whoop: whoopSnap.exists ? whoopSnap.data() : null
   });
   if (Object.keys(patch).length) await metaRef.set(patch, { merge: true });
   if (!send.length) return;

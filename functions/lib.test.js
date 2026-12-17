@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
-import { socialMinutes, toKgSets, pragueNow, decideNotifications, morningMessage, whoopDays, cycleDayKey, whoopSignatureOk, wakeNotification, addDayKey, matchEveMessage, widgetPayload, tokenOk } from './lib.js';
+import { socialMinutes, toKgSets, pragueNow, decideNotifications, morningMessage, whoopDays, cycleDayKey, whoopSignatureOk, wakeNotification, eveningTime, addDayKey, matchEveMessage, widgetPayload, tokenOk } from './lib.js';
 
 // 17. 12. 2026 je zimní čas: Praha = UTC+1
 const at = hm => Date.parse('2026-12-17T' + hm + ':00+01:00');
@@ -33,8 +33,9 @@ test('ranní notifikace jen bez pocitu a jen jednou', () => {
 });
 
 test('večerní notifikace, vlastní čas a odložení', () => {
-  assert.equal(decideNotifications({ now: at('22:00'), meta: { morningSent: '2026-12-17' } }).send[0].tag, 'evening');
-  assert.equal(decideNotifications({ now: at('22:00'), day: { checkinDone: true, mood: 4 } }).send.length, 0);
+  assert.equal(decideNotifications({ now: at('22:00'), meta: { morningSent: '2026-12-17' } }).send.length, 0);
+  assert.equal(decideNotifications({ now: at('22:15'), meta: { morningSent: '2026-12-17' } }).send[0].tag, 'evening');
+  assert.equal(decideNotifications({ now: at('22:15'), day: { checkinDone: true, mood: 4 } }).send.length, 0);
   assert.equal(decideNotifications({ now: at('21:30'), day: { mood: 4 }, settings: { notify: { evening: '21:30' } } }).send.length, 1);
   // odloženo do 23:00
   const snooze = at('23:00');
@@ -179,4 +180,18 @@ test('widget: token', () => {
   assert.equal(tokenOk(t, t), false);
   assert.equal(tokenOk('', 'Bearer '), false);
   assert.equal(tokenOk('short', 'Bearer short'), false);
+});
+
+test('večerní připomínka: 22:15, po tréninku nejdřív 2 h 15 min po konci', () => {
+  const w = end => ({ workouts: [{ end: new Date(at(end)).toISOString(), min: 90 }] });
+  assert.equal(eveningTime(null, null), '22:15');
+  assert.equal(eveningTime(null, w('19:00')), '22:15'); // 21:15 je dřív než 22:15
+  assert.equal(eveningTime(null, w('20:30')), '22:45');
+  assert.equal(eveningTime(null, w('22:30')), '00:45'); // přes půlnoc
+  assert.equal(eveningTime(null, { workouts: [{ end: new Date(at('21:00')).toISOString(), min: 12 }] }), '22:15'); // krátká procházka se nepočítá
+  assert.equal(eveningTime({ notify: { evening: '23:00' } }, w('20:30')), '23:00');
+  assert.equal(decideNotifications({ now: at('22:15'), meta: { morningSent: '2026-12-17' }, whoop: w('20:30') }).send.length, 0);
+  assert.equal(decideNotifications({ now: at('22:45'), meta: { morningSent: '2026-12-17' }, whoop: w('20:30') }).send[0].tag, 'evening');
+  assert.equal(decideNotifications({ now: Date.parse('2026-12-18T00:30:00+01:00'), meta: { morningSent: '2026-12-17' }, whoop: w('22:30') }).send.length, 0);
+  assert.equal(decideNotifications({ now: Date.parse('2026-12-18T00:45:00+01:00'), meta: { morningSent: '2026-12-17' }, whoop: w('22:30') }).send[0].tag, 'evening');
 });

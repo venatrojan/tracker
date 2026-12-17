@@ -50,7 +50,7 @@ Ruční vstup je jen ráno (pocit) a večer (check-in). Všechno ostatní se dop
    - Ve stejné notifikaci jsou nehotové úkoly s termínem do dneška („Dnes: …“). Když je pocit vyplněný a úkoly zbývají, přijde jen „Dnešní úkoly“.
    - Vyplněný pocit z Dneška zmizí, změnit jde ve večerním check-inu.
 2. **Během dne:** obrazovka Dnešek ukazuje nahoře recovery, spánek a strain z Whoopu (do napojení schované), úkoly na dnes a checklist. Suplementy (ranní i večerní) se odškrtnou kdykoliv, třeba po snídani.
-3. **Večer ve 22:00:** notifikace na check-in s možností odložit o hodinu, viz samostatná sekce. Ptá se jen na to, co ještě chybí: neodškrtnuté suplementy, nepojmenované aktivity, screenshot screen time a změněné štítky.
+3. **Večer ve 22:15:** notifikace na check-in s možností odložit o hodinu. Když Whoop ten den zaznamenal trénink, přijde nejdřív 2 h 15 min po jeho konci (platí pozdější z obou časů), viz samostatná sekce. Ptá se jen na to, co ještě chybí: neodškrtnuté suplementy, nepojmenované aktivity, screenshot screen time a změněné štítky.
 4. **Neděle večer:** ve 22:00 se check-in rozšíří o týdenní přehled: vyhodnocení cílů, průměry, krátké AI shrnutí a 1–3 vlastní cíle na příští týden.
 
 Nevyplněný den jde doplnit 2 dny zpětně. Potom se uzavře jako „bez záznamu“ a statistiky ho ignorují, nepočítá se jako nesplněný.

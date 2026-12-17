@@ -84,7 +84,7 @@ Platí, dokud je Václav nezmění. Při změně uprav i tenhle seznam.
 - `readScreenshot`: model `claude-haiku-5-5`, strukturovaný výstup (zod), jen pro `OWNER_UID`, max 30 volání denně.
   Obrázek se v prohlížeči zmenší na max. 1568 px (JPEG). Výsledek se vždy ukáže k potvrzení, nic se neuloží samo.
 - Notifikace: web-push s VAPID, `notifyTick` každých 15 min (Europe/Prague). Ráno jen bez vyplněného pocitu nebo s nehotovými úkoly do dneška,
-  večer jen bez uloženého check-inu, „Připomenout za hodinu“ přes `meta/notify.snoozeUntil`.
+  večer (výchozí 22:15, po tréninku z Whoopu nejdřív 2 h 15 min po konci, `eveningTime`) jen bez uloženého check-inu, „Připomenout za hodinu“ přes `meta/notify.snoozeUntil`.
 - `sw.js` jen pro push a kliknutí na notifikaci, nic necachuje (aktualizace řeší `version.json`).
 - Whoop: OAuth (`whoopAuthUrl`, `whoopCallback`), stahování posledních dní přes `whoopSync` (při otevření appky, max. 1× za 10 min),
   `whoopWebhook` (podpis HMAC, po spánku ranní notifikace) a `whoopTick` každou hodinu 6–23 h kvůli krokům.
