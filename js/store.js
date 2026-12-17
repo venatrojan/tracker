@@ -198,6 +198,12 @@ function whoopFor(key) {
   return store.whoop[key] || null;
 }
 
+// Trénink z Whoopu, ke kterému patří aktivita (podle whoopId)
+function whoopWorkout(a) {
+  const w = a && a.whoopId ? whoopFor(a.date) : null;
+  return w && Array.isArray(w.workouts) ? w.workouts.find(x => x.id === a.whoopId) || null : null;
+}
+
 // Stažení z Whoopu při otevření appky, nejvýš jednou za 10 minut (jinak webhooky a hodinová záloha)
 function maybeSyncWhoop() {
   const m = sync.whoopMeta;

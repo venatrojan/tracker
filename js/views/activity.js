@@ -39,6 +39,24 @@ function exercisesHtml(r) {
   </div>`;
 }
 
+// Tepové zóny z Whoopu (jen ke čtení)
+function zonesHtml(a) {
+  const w = whoopWorkout(a);
+  if (!w || !w.zones) return '';
+  const max = Math.max(...w.zones, 1);
+  const meta = [];
+  if (w.strain != null) meta.push('strain ' + fmtNum(w.strain, 1));
+  if (w.avgHr) meta.push('průměrný tep ' + w.avgHr);
+  if (w.maxHr) meta.push('max ' + w.maxHr);
+  if (w.kj) meta.push(fmtNum(w.kj / 4.184) + ' kcal');
+  if (w.distanceM) meta.push(fmtNum(w.distanceM / 1000, 1) + ' km');
+  return `<section class="stack-8" aria-label="Tepové zóny z Whoopu">
+    <span class="t-muted">Tepové zóny (Whoop)</span>
+    ${w.zones.map((m, i) => `<div class="zone-row"><span class="t-muted">Zóna ${i}</span><span class="zone-bar" style="width:${Math.round(m / max * 100)}%"></span><span class="t-mono">${m} min</span></div>`).join('')}
+    ${meta.length ? `<p class="t-muted">${esc(meta.join(', '))}</p>` : ''}
+  </section>`;
+}
+
 VIEWS.activity = {
   title: r => r.draft.id ? 'Upravit aktivitu' : 'Nová aktivita',
   render(r) {
@@ -83,6 +101,7 @@ VIEWS.activity = {
         ${fieldHtml('af_end', 'Do', textInput('end', a.end, 'type="time"'))}
       </div>
       ${fields}
+      ${zonesHtml(a)}
       <div class="sticky-action stack-8">
         ${a.id ? `<button type="button" class="btn btn-link btn-danger" data-act="afDelete">${r.confirmDelete ? 'Opravdu smazat?' : 'Smazat aktivitu'}</button>` : ''}
         <button type="button" class="btn btn-primary btn-full" data-act="afSave">Uložit aktivitu</button>

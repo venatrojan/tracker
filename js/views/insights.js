@@ -44,6 +44,12 @@ function goalieStats(list) {
   };
 }
 
+// Minuty ve vysokých tepových zónách (4 a 5) z Whoopu: průměr na zápas a na fotbalový trénink
+function highZones(list) {
+  const v = list.map(whoopWorkout).filter(w => w && w.zones).map(w => w.zones[4] + w.zones[5]);
+  return v.length ? { avg: Math.round(v.reduce((a, b) => a + b, 0) / v.length), n: v.length } : null;
+}
+
 function goalieMatchRow(a) {
   const w = whoopOf(a.date) || {};
   const parts = [fmtDay(a.date)];
@@ -80,6 +86,12 @@ VIEWS.goalie = {
       ${segHtml('goalieComp', '', [['all', 'Vše'], ...COMPETITIONS], comp)}
       <section class="tiles">${tiles.map(([l, v]) => `<div class="tile"><span class="t-muted">${l}</span><span class="t-title t-mono">${esc(v)}</span></div>`).join('')}</section>
       ${s.concededN ? `<p class="t-muted">Inkasuješ průměrně ${fmtNum(s.conceded / s.concededN, 1)} gólu na zápas, čisté konto v ${Math.round(s.clean / s.n * 100)} % zápasů.</p>` : ''}
+      ${(() => {
+        const m = highZones(played);
+        if (!m) return '';
+        const t = highZones(Object.values(store.activities).filter(a => a.type === 'football_training' && seasonOf(a.date).id === season.id));
+        return `<p class="t-muted">Ve vysokých tepových zónách (4–5) strávíš průměrně ${m.avg} min na zápas${t ? `, na tréninku ${t.avg} min` : ''}.</p>`;
+      })()}
       ${barsHtml(played.map(a => a.rating || null), 10, 'Vlastní hodnocení po zápasech') ? `<section class="card stack-12"><h2 class="t-title">Vlastní hodnocení</h2>${barsHtml(played.map(a => a.rating || null), 10, 'Vlastní hodnocení po zápasech')}<p class="t-muted">Po zápasech v pořadí, škála 1–10.</p></section>` : ''}
       <section class="stack-8">
         <h2 class="t-title">Odehrané</h2>

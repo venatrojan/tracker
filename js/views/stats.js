@@ -69,6 +69,10 @@ function weekStats(mon) {
     pct: known ? Math.round(done / known * 100) : null,
     gym: gymCountInWeek(mon),
     sleepMin: avg(w.map(x => x.sleepMin)),
+    deepMin: avg(w.map(x => x.deepMin)),
+    remMin: avg(w.map(x => x.remMin)),
+    debtMin: avg(w.map(x => x.sleepDebtMin)),
+    consistency: avg(w.map(x => x.sleepConsistency)),
     recovery: avg(w.map(x => x.recovery)),
     steps: avg(w.map(x => x.steps)),
     mood: avg(keys.map(k => getDay(k).mood)),
@@ -97,6 +101,9 @@ function statRow(label, value) {
 function weekNumbersHtml(s) {
   const rows = [statRow('Posilovna', s.gym + ' z ' + fmtNum(store.settings.goals.gymWeek))];
   if (s.sleepMin !== null) rows.push(statRow('Spánek průměr', fmtSleep(Math.round(s.sleepMin))));
+  if (s.deepMin !== null) rows.push(statRow('Hluboký spánek průměr', fmtMinutes(Math.round(s.deepMin))));
+  if (s.remMin !== null) rows.push(statRow('REM průměr', fmtMinutes(Math.round(s.remMin))));
+  if (s.debtMin !== null) rows.push(statRow('Spánkový dluh průměr', fmtMinutes(Math.round(s.debtMin))));
   if (s.recovery !== null) rows.push(statRow('Recovery průměr', fmtNum(s.recovery) + ' %'));
   if (s.steps !== null) rows.push(statRow('Kroky průměr', fmtNum(Math.round(s.steps / 10) * 10)));
   if (s.social.length) {
@@ -105,6 +112,7 @@ function weekNumbersHtml(s) {
   }
   if (s.mood !== null) rows.push(statRow('Ranní pocit průměr', fmtNum(s.mood, 1) + ' z 10'));
   if (s.bed) rows.push(statRow('Usínání', 'kolem ' + s.bed.avg + ', ±' + s.bed.sd + ' min'));
+  if (s.consistency !== null) rows.push(statRow('Konzistence spánku (Whoop)', fmtNum(s.consistency) + ' %'));
   return `<section class="card stack-12"><h2 class="t-title">Týden v číslech</h2><div class="check-list">${rows.join('')}</div></section>`;
 }
 

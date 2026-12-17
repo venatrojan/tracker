@@ -68,11 +68,14 @@ Platí, dokud je Václav nezmění. Při změně uprav i tenhle seznam.
 - Spodní lišta Dnešek | Úkoly | Check-in | Přehledy, Nastavení je podobrazovka z ikonky vpravo nahoře na Dnešku.
 - Pocit 1–10 (`moodScale: 10`, starší 1–5 přepočítá `migrateMood`). Notifikace otevírá `?go=mood`.
 - Denní checklist: kroky, spánek, ranní a večerní suplementy (sociální sítě vyřazené, screen time se nahrává až večer).
-- Whoop: data zapisují jen funkce do `tracker/{uid}/whoop/{datum}` (`recovery, hrv, rhr, sleepMin, sleepPerf, sleepEff, sleepStart, sleepEnd, sleepNeedMin, strain, steps,
-  workouts[]`), appka je čte přes `whoopFor(datum)`. Spánek a recovery patří ke dni probuzení, strain a kroky k cyklu
+- Whoop: data zapisují jen funkce do `tracker/{uid}/whoop/{datum}` (`recovery, hrv, rhr, sleepMin, sleepPerf, sleepEff, sleepStart, sleepEnd, sleepNeedMin,
+  deepMin, remMin, lightMin, awakeMin, inBedMin, disturbances, sleepCycles, sleepDebtMin, sleepConsistency, respRate, spo2, skinTemp, strain, steps,
+  workouts[]` s `zones` (minuty v zónách 0–5), `kj`, `distanceM`), appka je čte přes `whoopFor(datum)`. Spánek a recovery patří ke dni probuzení, strain a kroky k cyklu
   (začátek + 12 h), tréninky ke dni začátku. Tokeny v `trackerSecrets/{uid}` (žádné pravidlo, čtou jen funkce), stav v `meta/whoop`.
 - Check-in se ptá na tréninky z Whoopu delší než `activityMin`, kratší uloží jako „jiné“. Smazaná aktivita z Whoopu
   se zapíše do `days.whoopSkip` a už se nenabídne.
+- Whoop v appce: klepnutí na dlaždici Spánek rozbalí fáze, nahoře na Dnešku varování (dech ≥ průměr 14 dní + 1, teplota kůže ≥ +0,5 °C, SpO2 < 94 %, aspoň 7 dní dat),
+  zóny v detailu aktivity (`whoopWorkout(a)`), vysoké zóny 4–5 na brankářské kartě, fáze, dluh a konzistence v Týdnu v číslech.
 - Kávový deník: čte se `users/{uid}` → `coffees[].brews[].createdAt`, snímek se uloží ke dni při check-inu.
 
 **Cloud Functions** (`functions/`)
@@ -86,7 +89,7 @@ Platí, dokud je Václav nezmění. Při změně uprav i tenhle seznam.
 - Notifikace: web-push s VAPID, `notifyTick` každých 15 min (Europe/Prague). Ráno jen bez vyplněného pocitu nebo s nehotovými úkoly do dneška,
   večer (výchozí 22:15, po tréninku z Whoopu nejdřív 2 h 15 min po konci, `eveningTime`) jen bez uloženého check-inu, „Připomenout za hodinu“ přes `meta/notify.snoozeUntil`.
 - `sw.js` jen pro push a kliknutí na notifikaci, nic necachuje (aktualizace řeší `version.json`).
-- Whoop: OAuth (`whoopAuthUrl`, `whoopCallback`), stahování posledních dní přes `whoopSync` (při otevření appky, max. 1× za 10 min),
+- Whoop: OAuth (`whoopAuthUrl`, `whoopCallback`), stahování posledních dní přes `whoopSync` (při otevření appky, max. 1× za 10 min), večerní připomínka přidá `bedtimeHint` (dluh a „jdi spát do“ = průměrné probuzení 7 dní − potřeba spánku),
   `whoopWebhook` (podpis HMAC, po spánku ranní notifikace) a `whoopTick` každou hodinu 6–23 h kvůli krokům.
 - Tajemství: `ANTHROPIC_API_KEY`, `VAPID_PRIVATE_KEY`, `WHOOP_CLIENT_ID`, `WHOOP_CLIENT_SECRET`;
   parametry `OWNER_UID`, `VAPID_PUBLIC_KEY`.

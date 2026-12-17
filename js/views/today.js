@@ -33,16 +33,61 @@ function checkRowHtml(it) {
   </div>`;
 }
 
+// Fáze spánku jako proužek: hluboký, REM, lehký, vzhůru
+const SLEEP_PHASES = [['deepMin', 'Hluboký', 'ph-deep'], ['remMin', 'REM', 'ph-rem'], ['lightMin', 'Lehký', 'ph-light'], ['awakeMin', 'Vzhůru', 'ph-awake']];
+
+function sleepPhasesHtml(w) {
+  const total = SLEEP_PHASES.reduce((s, [k]) => s + (w[k] || 0), 0);
+  if (!total) return '';
+  const extra = [];
+  if (w.disturbances != null) extra.push(w.disturbances + ' ' + plural(w.disturbances, 'probuzení', 'probuzení', 'probuzení'));
+  if (w.sleepCycles != null) extra.push(w.sleepCycles + ' ' + plural(w.sleepCycles, 'cyklus', 'cykly', 'cyklů'));
+  if (w.sleepDebtMin) extra.push('dluh ' + fmtMinutes(w.sleepDebtMin));
+  return `<section id="sleepPhases" class="card stack-12">
+    <div class="phase-bar" role="img" aria-label="${esc(SLEEP_PHASES.map(([k, l]) => l + ' ' + fmtMinutes(w[k] || 0)).join(', '))}">
+      ${SLEEP_PHASES.map(([k, , c]) => w[k] ? `<span class="${c}" style="flex-grow:${w[k]}"></span>` : '').join('')}
+    </div>
+    <div class="phase-legend">${SLEEP_PHASES.map(([k, l, c]) => `<span><span class="phase-dot ${c}" aria-hidden="true"></span>${l} <span class="t-mono">${esc(fmtMinutes(w[k] || 0))}</span></span>`).join('')}</div>
+    ${extra.length ? `<p class="t-muted">${esc(extra.join(', '))}</p>` : ''}
+  </section>`;
+}
+
+// Varování před nemocí: dech nebo teplota kůže výrazně nad průměrem posledních 14 dní (aspoň 7 dní dat), SpO2 pod 94 %
+function illnessHint(key) {
+  const w = whoopFor(key);
+  if (!w) return '';
+  const prev = Array.from({ length: 14 }, (_, i) => whoopFor(addDays(key, -1 - i))).filter(Boolean);
+  const base = f => {
+    const v = prev.map(x => x[f]).filter(x => x !== null && x !== undefined);
+    return v.length >= 7 ? v.reduce((a, b) => a + b, 0) / v.length : null;
+  };
+  const parts = [];
+  const rr = base('respRate');
+  if (w.respRate != null && rr !== null && w.respRate >= rr + 1) parts.push('Dechová frekvence nad průměrem (' + fmtNum(w.respRate, 1) + ' místo ' + fmtNum(rr, 1) + ')');
+  const st = base('skinTemp');
+  if (w.skinTemp != null && st !== null && w.skinTemp >= st + 0.5) parts.push('Teplota kůže o ' + fmtNum(w.skinTemp - st, 1) + ' °C nad průměrem');
+  if (w.spo2 != null && w.spo2 < 94) parts.push('SpO₂ jen ' + fmtNum(w.spo2) + ' %');
+  return parts.length ? parts.join('. ') + '. Zvaž lehčí den.' : '';
+}
+
 function whoopHtml(d) {
   const w = whoopFor(d.date);
   if (!w) return '';
   const tile = (label, val) => `<div class="tile"><span class="t-muted">${label}</span><span class="t-title t-mono">${val}</span></div>`;
-  return `<section class="tiles">
+  const sleepVal = w.sleepMin !== null && w.sleepMin !== undefined ? fmtNum(w.sleepMin / 60, 1) + ' h' : '–';
+  const phases = w.deepMin != null;
+  const warn = illnessHint(d.date);
+  return `${warn ? `<p class="card t-danger" role="status">${esc(warn)}</p>` : ''}
+  <section class="tiles">
     ${tile('Recovery', w.recovery !== null && w.recovery !== undefined ? fmtNum(w.recovery) + ' %' : '–')}
-    ${tile('Spánek', w.sleepMin !== null && w.sleepMin !== undefined ? fmtNum(w.sleepMin / 60, 1) + ' h' : '–')}
+    ${phases
+      ? `<button type="button" class="tile tile-btn" data-act="sleepToggle" aria-expanded="${!!ui.sleepOpen}" aria-controls="sleepPhases"><span class="t-muted">Spánek</span><span class="t-title t-mono">${sleepVal}</span></button>`
+      : tile('Spánek', sleepVal)}
     ${tile('Strain', w.strain !== null && w.strain !== undefined ? fmtNum(w.strain, 1) : '–')}
-  </section>`;
+  </section>
+  ${phases && ui.sleepOpen ? sleepPhasesHtml(w) : ''}`;
 }
+ACTIONS.sleepToggle = () => { ui.sleepOpen = !ui.sleepOpen; render(); };
 
 function moodCardHtml(d) {
   if (d.mood) return '';
