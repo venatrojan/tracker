@@ -151,7 +151,7 @@ Přehledy odpovídají na konkrétní otázky. Grafy jen pro efekt se nedělají
 - **Rok:** heatmapa 365 dní (splnění checklistu nebo recovery), měsíční trendy.
 - **Sezóna brankáře:** po sezónách (jaro 2026/27, podzim 2027/28), filtr podle soutěže, seznam zápasů, minuty, čistá konta, inkasované góly, vývoj vlastního hodnocení, recovery a spánek před zápasem.
 - **Posilovna:** počet tréninků, vývoj vah u hlavních cviků z TrainHeroicu.
-- **Spánek a štítky:** pro každý štítek rozdíl v spánku a recovery (s štítkem vs. bez), s počtem pozorování a intervalem spolehlivosti. Později regrese s více faktory najednou.
+- **Spánek a štítky:** pro každý štítek rozdíl v spánku a recovery (s štítkem vs. bez), s počtem pozorování a jistotou slovem (nízká / střední / vysoká). Později regrese s více faktory najednou.
 - **Pocit vs. Whoop:** jak ranní pocit 1–10 sedí s recovery (pocity do 17. 12. 2026 byly 1–5, přepočítané ×2).
 - **Rok v kostce (prosinec 2027):** vlastní „Wrapped“ se shrnutím od AI.
 
@@ -168,6 +168,8 @@ Firestore, jeden uživatel. Klíčem denního záznamu je datum `YYYY-MM-DD`.
 | `tasks/{id}` | název, termín (datum), hotovo, kdy odškrtnuto |
 | `whoop/{datum}` | stažená data: recovery, HRV, klidový tep, spánek, strain, kroky (kopie kvůli rychlým statistikám) |
 | `weeks/{rok-týden}` | posilovna (počet), 1–3 vlastní cíle se stavem splněno / částečně / ne, AI shrnutí |
+| `matches/{id}` | rozpis zápasů: datum, čas, soupeř, soutěž, doma/venku; odkaz na aktivitu po odehrání |
+| `experiments/{id}` | pokus: název, faktor, začátek, konec |
 | `settings` | cíle a limity, seznam štítků, čas notifikací |
 
 Export všech dat do CSV z nastavení, aby šla analyzovat i v R nebo Pythonu.
@@ -199,11 +201,34 @@ K 1. 1. musí běžet všechno, co sbírá data. Přehledy mohou přijít v ledn
 
 **Fáze 3 – přehledy (leden a dál)**
 
-- [ ] Týdenní přehled a nedělní AI shrnutí
-- [ ] Roční heatmapa
-- [ ] Sezóna brankáře a posilovna
-- [ ] Spánek vs. štítky a pocit vs. Whoop (až bude dost dat)
-- [ ] Export do CSV
+Přehledy dostanou vlastní záložku: Dnešek | Úkoly | Check-in | Přehledy. Pořadí podle toho, kolik bude dat.
+
+*3a – leden (s přípravou)*
+
+- [ ] Záložka Přehledy ve spodní liště
+- [ ] Rozpis zápasů: screenshot (is.fotbal, Flashscore, rozpis přípravy) → AI vytáhne datum, čas, soupeře, soutěž, doma/venku → potvrzení; zápasy jdou ručně upravit a přidat
+- [ ] Check-in u zápasu z rozpisu předvyplní soupeře, soutěž a doma/venku; večer před zápasem připomínka s cílem spánku
+- [ ] Nedělní týden: mřížka checklistu, procento splnění, „nikdy nevynech dvakrát“, posilovna, vlastní cíle, průměr spánku, recovery a kroků, rozptyl času usínání; AI shrnutí (fakta s lehkým trenérským tónem) s návrhem cílů na další týden k potvrzení
+- [ ] Export do CSV a záloha všech dat v JSON
+
+*3b – únor*
+
+- [ ] Brankářská karta: odehrané i nadcházející zápasy, filtr podle soutěže, minuty, čistá konta, inkasované góly, vývoj vlastního hodnocení
+- [ ] Posilovna: počet tréninků, vývoj vah u hlavních cviků, odhad maxima na 1 opakování, osobní rekordy (po potvrzení screenshotu krátké „nový osobní rekord“)
+- [ ] Roční heatmapa s přepínačem metriky (checklist, recovery, pocit, spánek), klepnutí na den otevře jeho záznam
+
+*3c – březen a dál (až bude dost nocí)*
+
+- [ ] Spánek a faktory: karta pro každý faktor seřazená podle síly vlivu (rozdíl ve spánku a recovery, počet nocí s faktorem a bez, jistota slovem nízká / střední / vysoká). Nahoře káva (počet a pásma času poslední: do 12, 12–15, po 15), konzistence usínání, místo a s kým; dál alkohol, screen time, konec večerního tréninku, strain a ostatní štítky. Ze srovnání jdou vyřadit zápasové dny a zkouškové
+- [ ] Konzistence usínání: spánek a recovery, když usínáš v rozmezí ±30 min od svého průměru, a když ne
+- [ ] Zpožděné účinky: zápas a těžká posilovna na noc po nich i tu další
+- [ ] Tvůj nejlepší večer: kombinace podmínek, po kterých spíš nejlíp
+- [ ] Pokusy na 14 dní (třeba káva jen do 14:00, telefon mimo postel): začátek, konec, porovnání spánku a recovery před pokusem a během něj; appka pokus nabídne u faktoru s nízkou jistotou
+- [ ] Pocit vs. Whoop
+- [ ] Na konci check-inu „Na 8 h jdi spát do 23:10“ podle potřeby spánku z Whoopu
+- [ ] Spánek a recovery dvě noci před zápasem vs. vlastní hodnocení výkonu
+
+*Později:* regrese se všemi faktory najednou, Rok v kostce (prosinec 2027).
 
 ## Otevřené otázky
 
