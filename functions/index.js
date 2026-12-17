@@ -106,6 +106,7 @@ const KINDS = {
       '- opponent: the other team\'s name exactly as displayed.\n' +
       '- venue: "home" if the user\'s team is the home team (listed first, or marked doma), "away" if it is the away team, null if unclear.\n' +
       '- competition: "league" for league matches (mistrovské utkání, soutěž, kolo), "cup" for cup matches (pohár), "friendly" for friendlies and pre-season (přátelské, příprava, turnaj), null if unclear.\n' +
+      'Skip trainings and other non-match events (trénink, regenerace, sraz, soustředění without an opponent): only matches against another team count.\n' +
       'Report only matches that are visible. Do not invent dates or times.'
   }
 };
