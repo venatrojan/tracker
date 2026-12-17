@@ -98,11 +98,11 @@ jen když není uložený check-in. V check-inu jde dát „Připomenout za hodi
 
 iOS nedovolí widget webové appce, proto widgety kreslí aplikace Scriptable (zdarma). Skripty jsou ve složce `widgety/`.
 
-- [ ] Vymyslet token (dlouhý náhodný text, aspoň 20 znaků, např. `openssl rand -hex 24`) a uložit ho jako secret:
+- [x] Vymyslet token (dlouhý náhodný text, aspoň 20 znaků, např. `openssl rand -hex 24`) a uložit ho jako secret:
   ```bash
   firebase functions:secrets:set WIDGET_TOKEN
   ```
-- [ ] Nasadit funkce (přibude `trackerWidget`):
+- [x] Nasadit funkce (přibude `trackerWidget`):
   ```bash
   cd tracker && git pull && firebase deploy --only functions:tracker
   ```
