@@ -21,6 +21,8 @@ větším úkolem ji přečti a drž se jí. Když je něco nejasné nebo v rozp
   a proklikat dotčené obrazovky.
 - Tajné klíče (Whoop client secret, Claude API klíč) nikdy do repa ani do frontendu, jen do
   Cloud Functions (Firebase secrets).
+- Kroky, které musí Václav udělat sám (účty, platby, klíče, nasazení), patří do `NASTAVENI.md`,
+  hotové tam odškrtni.
 
 ## Firebase a Kávový deník
 - Stejný Firebase projekt jako Kávový deník: `kavovy-denik-b303c` (repo `venatrojan/kavovy-denik`),
@@ -45,3 +47,48 @@ větším úkolem ji přečti a drž se jí. Když je něco nejasné nebo v rozp
   váhy 400 a 600.
 - Zaoblení podle `DESIGN.md`: tlačítka, čipy a jednořádková pole jako pilulky, karty 18 px, drobnosti 8 px.
 - Rychlost zadávání je priorita: ráno do 10 s, večerní check-in do 1 minuty.
+
+## Rozhodnutí (17. 12. 2026)
+Platí, dokud je Václav nezmění. Při změně uprav i tenhle seznam.
+
+**Architektura**
+- Bez build kroku: klasické skripty v pevném pořadí (`util`, `store`, `cloud`, `app`, `views/*`, `main`),
+  globální funkce, obrazovky v registru `VIEWS`, akce přes `data-act` a `ACTIONS`.
+- Firebase compat SDK 10.12.5, přihlášení e-mailem a heslem (stejný účet jako Kávový deník), offline persistence.
+- Data pod `tracker/{uid}`: podkolekce `days/{RRRR-MM-DD}`, `activities/{id}`, `push/{id}`, `meta/notify`,
+  `meta/ai`; nastavení v kořenovém dokumentu (`settings`, `settingsUpdatedAt`).
+- Firestore pravidla (přidal Václav): `match /tracker/{uid}/{document=**} { allow read, write: if request.auth != null && request.auth.uid == uid; }`
+- Nejdřív lokálně (`localStorage` `tracker_data_v1`), zápisy bez přihlášení čekají ve frontě a po přihlášení
+  se odešlou. Při konfliktu vyhrává vyšší `updatedAt`.
+- Den začíná ve 4:00 (`DAY_START_HOUR`). Zpětně jde vyplnit 2 dny (Předevčírem, Včera, Dnes).
+- Štítky místo (Praha, Liberec, cesta), partner a zkouškové se přenášejí do dalších dnů, dokud se nezmění.
+- Kávový deník: čte se `users/{uid}` → `coffees[].brews[].createdAt`, snímek se uloží ke dni při check-inu.
+
+**Cloud Functions** (`functions/`)
+- Node 22, ESM, firebase-functions v2, region `europe-west1`, codebase `tracker`, `maxInstances: 2`.
+  Nasazuje se jen `firebase deploy --only functions:tracker`; `firebase.json` neobsahuje Firestore pravidla,
+  aby je nasazení nepřepsalo.
+- `readScreenshot`: model `claude-haiku-5-5`, strukturovaný výstup (zod), jen pro `OWNER_UID`, max 30 volání denně.
+  Obrázek se v prohlížeči zmenší na max. 1568 px (JPEG). Výsledek se vždy ukáže k potvrzení, nic se neuloží samo.
+- Notifikace: web-push s VAPID, `notifyTick` každých 15 min (Europe/Prague). Ráno jen bez vyplněného pocitu,
+  večer jen bez uloženého check-inu, „Připomenout za hodinu“ přes `meta/notify.snoozeUntil`.
+- `sw.js` jen pro push a kliknutí na notifikaci, nic necachuje (aktualizace řeší `version.json`).
+- Tajemství: `ANTHROPIC_API_KEY`, `VAPID_PRIVATE_KEY` (později `WHOOP_CLIENT_ID`, `WHOOP_CLIENT_SECRET`);
+  parametry `OWNER_UID`, `VAPID_PUBLIC_KEY`.
+- Testy logiky: `cd functions && npm test`.
+
+**Design a pohyb**
+- Barvy: pozadí #000, karty #1D1D1F, druhá plocha #272729, linky #38383A, text #FFF, tlumený #A1A1A6,
+  akcent #2997FF / výplň #0071E3, chyba #FF6961. Hlavička a spodní lišta průsvitné (blur).
+- Křivka `--ease-out: cubic-bezier(0.23, 1, 0.32, 1)` (v JS `EASE_OUT`). Stisk tlačítek `scale(0.97)`,
+  velké řádky (checklist, aktivity, odpovědi v check-inu) `scale(0.98)`.
+- Bez animace: přepínání záložek, checkboxy, výběr čipů a škál. Přechod na podobrazovku 220 ms, návrat 160 ms,
+  toast 260 / 200 ms, nový krok check-inu 220 ms (posun 8 px).
+- `prefers-reduced-motion`: žádný pohyb ani zmenšení, jen průhlednost (stisk = opacity 0,7).
+- Na iOS je kvůli `:active` prázdný pasivní posluchač `touchstart` na konci `app.js`, nemazat.
+- Desetinná čárka i v sériích posilovny („5×102,5“).
+
+**Testování v cloudu**
+- `gstatic.com` je v cloudové session blokovaný, Firebase se tam nenačte. Frontend se testuje přes `file://`
+  v lokálním režimu a s mockem Firebase (auth, firestore, functions) podstrčeným místo `app-compat`.
+- Skill `emil-design-eng` je plugin, v repu je jen `.claude/skills/ponytail`.

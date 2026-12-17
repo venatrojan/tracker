@@ -173,8 +173,8 @@ K 1. 1. musí běžet všechno, co sbírá data. Přehledy mohou přijít v ledn
 - [ ] Přechod na tarif Blaze s upozorněním na rozpočet, registrace aplikace na Whoop Developer Platform, OAuth v Cloud Functions
 - [ ] Stahování recovery, spánku, cyklů (kroky) a tréninků, automatické odškrtávání
 - [ ] Check-in se ptá na tréninky z Whoopu
-- [ ] AI čtení screenshotů (screen time, TrainHeroic) s potvrzením
-- [ ] Notifikace ráno a večer
+- [ ] AI čtení screenshotů (screen time, TrainHeroic) s potvrzením – kód hotový, čeká na nasazení funkcí (`NASTAVENI.md`)
+- [ ] Notifikace ráno a večer – kód hotový, čeká na nasazení funkcí (`NASTAVENI.md`)
 - [ ] Ověření: 2–3 dny reálného používání na telefonu před 1. 1.
 
 **Fáze 3 – přehledy (leden a dál)**

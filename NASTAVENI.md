@@ -1,4 +1,13 @@
-# Fáze 2 – co nastavit ručně
+# Co nastavit ručně
+
+Kroky, které musí udělat Václav sám (účty, platby, klíče). Hotové kroky se tu odškrtávají.
+
+## Hotovo
+
+- [x] Firestore pravidla: blok pro `tracker/{uid}` přidán (17. 12. 2026), Kávový deník funguje dál.
+- [x] Tracker na ploše iPhonu, přihlášení stejným účtem jako Kávový deník.
+
+## Zbývá (fáze 2)
 
 Kód je v repu (`functions/` = Cloud Functions, frontend volá funkce v regionu `europe-west1`).
 Klíče nikdy neposílej do chatu ani do repa, jen do Firebase secrets.
