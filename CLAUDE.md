@@ -67,6 +67,7 @@ Platí, dokud je Václav nezmění. Při změně uprav i tenhle seznam.
 - Štítky místo (Praha, Liberec, cesta), partner a zkouškové se přenášejí do dalších dnů, dokud se nezmění.
 - Spodní lišta Dnešek | Úkoly | Check-in | Přehledy, Nastavení je podobrazovka z ikonky vpravo nahoře na Dnešku.
 - Pocit 1–10 (`moodScale: 10`, starší 1–5 přepočítá `migrateMood`). Notifikace otevírá `?go=mood`.
+- Denní checklist: kroky, spánek, ranní a večerní suplementy (sociální sítě vyřazené, screen time se nahrává až večer).
 - Whoop: data zapisují jen funkce do `tracker/{uid}/whoop/{datum}` (`recovery, hrv, rhr, sleepMin, sleepPerf, sleepEff, sleepStart, sleepEnd, sleepNeedMin, strain, steps,
   workouts[]`), appka je čte přes `whoopFor(datum)`. Spánek a recovery patří ke dni probuzení, strain a kroky k cyklu
   (začátek + 12 h), tréninky ke dni začátku. Tokeny v `trackerSecrets/{uid}` (žádné pravidlo, čtou jen funkce), stav v `meta/whoop`.
@@ -89,6 +90,8 @@ Platí, dokud je Václav nezmění. Při změně uprav i tenhle seznam.
   `whoopWebhook` (podpis HMAC, po spánku ranní notifikace) a `whoopTick` každou hodinu 6–23 h kvůli krokům.
 - Tajemství: `ANTHROPIC_API_KEY`, `VAPID_PRIVATE_KEY`, `WHOOP_CLIENT_ID`, `WHOOP_CLIENT_SECRET`;
   parametry `OWNER_UID`, `VAPID_PUBLIC_KEY`.
+- `trackerWidget` (HTTP GET, `Authorization: Bearer` = secret `WIDGET_TOKEN`): jen čte dnešek vlastníka (Whoop z `whoop/{den}`, nebo `day.whoop`, a checklist)
+  pro Scriptable widgety ve `widgety/` (kruhy, kroky, checklist). Skripty jsou samostatné, společná část je zkopírovaná v každém.
 - Testy logiky: `cd functions && npm test`.
 
 **Design a pohyb**

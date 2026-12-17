@@ -12,7 +12,7 @@ import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { z } from 'zod';
 import * as webpush from 'web-push';
 import { randomBytes } from 'node:crypto';
-import { socialMinutes, toKgSets, pragueNow, decideNotifications, whoopDays, whoopSignatureOk, wakeNotification, addDayKey } from './lib.js';
+import { socialMinutes, toKgSets, pragueNow, decideNotifications, whoopDays, whoopSignatureOk, wakeNotification, addDayKey, widgetPayload, tokenOk } from './lib.js';
 
 initializeApp();
 const db = getFirestore();
@@ -23,6 +23,7 @@ const ANTHROPIC_API_KEY = defineSecret('ANTHROPIC_API_KEY');
 const VAPID_PRIVATE_KEY = defineSecret('VAPID_PRIVATE_KEY');
 const WHOOP_CLIENT_ID = defineSecret('WHOOP_CLIENT_ID');
 const WHOOP_CLIENT_SECRET = defineSecret('WHOOP_CLIENT_SECRET');
+const WIDGET_TOKEN = defineSecret('WIDGET_TOKEN');
 const OWNER_UID = defineString('OWNER_UID', { description: 'UID tvého účtu (Firebase konzole → Authentication → Users)' });
 const VAPID_PUBLIC_KEY = defineString('VAPID_PUBLIC_KEY', { description: 'Veřejný VAPID klíč (npx web-push generate-vapid-keys)' });
 
@@ -482,4 +483,20 @@ export const weeklySummary = onCall({ secrets: [ANTHROPIC_API_KEY], timeoutSecon
   }
   const out = resp.parsed_output;
   return { summary: out.summary.trim(), goals: out.goals.map(g => g.trim()).filter(Boolean).slice(0, 3) };
+});
+
+// ==================== Widgety na ploše (Scriptable) ====================
+// GET s hlavičkou Authorization: Bearer <WIDGET_TOKEN>, vrací jen dnešní data vlastníka. Nic nezapisuje.
+export const trackerWidget = onRequest({ secrets: [WIDGET_TOKEN] }, async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  if (req.method !== 'GET') return res.status(405).send('');
+  if (!tokenOk(WIDGET_TOKEN.value(), req.get('Authorization'))) return res.status(401).json({ error: 'token' });
+  const uid = OWNER_UID.value();
+  const key = pragueNow(new Date()).key;
+  const [rootSnap, daySnap, whoopSnap] = await Promise.all([
+    rootRef(uid).get(), rootRef(uid).collection('days').doc(key).get(), rootRef(uid).collection('whoop').doc(key).get()
+  ]);
+  res.json({ ...widgetPayload({
+    key, day: daySnap.data(), whoop: whoopSnap.data(), settings: rootSnap.exists ? rootSnap.data().settings : null
+  }), at: Date.now() });
 });

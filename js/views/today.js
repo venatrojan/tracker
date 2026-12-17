@@ -2,12 +2,6 @@
 
 // ==================== Obrazovka Dnešek ====================
 
-function socialItem(d, g) {
-  const st = d.screenTime;
-  const has = st && st.socialMin !== null && st.socialMin !== undefined;
-  return { k: 'social', label: 'Sociální sítě', sub: 'pod ' + fmtNum(g.socialMin) + ' min', value: has ? st.socialMin + ' min' : '', done: has ? st.socialMin <= g.socialMin : null };
-}
-
 function fmtSleep(min) { return Math.floor(min / 60) + ' h ' + (min % 60) + ' min'; }
 
 function checklistItems(key) {
@@ -18,7 +12,6 @@ function checklistItems(key) {
   const hasSleep = w.sleepMin !== null && w.sleepMin !== undefined;
   return [
     { k: 'steps', label: 'Kroky', sub: fmtNum(g.steps) + ' kroků', value: hasSteps ? fmtNum(w.steps) : '', done: hasSteps ? w.steps >= g.steps : null },
-    socialItem(d, g),
     { k: 'sleep', label: 'Spánek', sub: 'aspoň ' + fmtNum(g.sleepH, 1) + ' h', value: hasSleep ? fmtSleep(w.sleepMin) : '', done: hasSleep ? w.sleepMin >= g.sleepH * 60 : null },
     { k: 'suppMorning', label: 'Ranní suplementy', toggle: true, done: !!d.suppMorning },
     { k: 'suppEvening', label: 'Večerní suplementy', toggle: true, done: !!d.suppEvening }

@@ -2,7 +2,7 @@
 
 // ==================== Přehledy: týden, cíle, AI shrnutí, zápasy ====================
 
-const WEEK_ROWS = { steps: 'Kroky', social: 'Sítě', sleep: 'Spánek', suppMorning: 'Ráno', suppEvening: 'Večer' };
+const WEEK_ROWS = { steps: 'Kroky', sleep: 'Spánek', suppMorning: 'Ráno', suppEvening: 'Večer' };
 const WD_SHORT = ['Po', 'Út', 'St', 'Čt', 'Pá', 'So', 'Ne'];
 const GOAL_RESULTS = [['done', 'Splněno'], ['partial', 'Částečně'], ['no', 'Ne']];
 const MAX_WEEK_GOALS = 3;
