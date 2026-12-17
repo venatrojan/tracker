@@ -89,7 +89,6 @@ VIEWS.today = {
     const items = checklistItems(key);
     const known = items.filter(i => i.done !== null);
     const doneCount = known.filter(i => i.done).length;
-    const gym = gymCountInWeek(key);
 
     return `<div class="stack-20">
       <p class="t-muted">${esc(fmtDay(key))}</p>
@@ -103,11 +102,6 @@ VIEWS.today = {
           <span class="t-hero">${doneCount}<span class="t-muted t-title"> z ${known.length}</span></span>
         </div>
         <div class="check-list">${items.map(checkRowHtml).join('')}</div>
-      </section>
-
-      <section class="card row-between">
-        <span class="t-bold">Posilovna tento týden</span>
-        <span class="t-mono">${gym} z 3</span>
       </section>
 
       <button type="button" class="btn btn-primary btn-full" data-act="openCheckin">${d.checkinDone ? 'Upravit check-in' : 'Večerní check-in'}</button>

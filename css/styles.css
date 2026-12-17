@@ -280,6 +280,22 @@ input[type="time"].input { font-variant-numeric: tabular-nums; -webkit-appearanc
 .wk-cell.none { background-color: transparent; border: 1px solid var(--line); }
 .wk-cell.twice { background-color: transparent; border: 2px solid var(--danger); }
 
+/* ---- Malý sloupcový graf ---- */
+.bars { display: flex; align-items: flex-end; gap: 4px; height: 48px; }
+.bars .bar { flex: 1; max-width: 16px; border-radius: 4px; background-color: var(--text); }
+.bars .bar.empty { background-color: var(--surface-2); }
+
+/* ---- Heatmapa roku: řádek = měsíc, sloupec = den 1–31; úrovně jen průhledností bílé ---- */
+.heat-grid { display: grid; grid-template-columns: 32px repeat(31, 1fr); gap: 2px; align-items: center; }
+.heat-label { line-height: 20px; }
+.heat-cell { display: block; height: 20px; border-radius: 2px; background-color: var(--surface-2); }
+.heat-cell:disabled { background-color: transparent; }
+.heat-cell.l1 { background-color: rgba(255, 255, 255, 0.18); }
+.heat-cell.l2 { background-color: rgba(255, 255, 255, 0.4); }
+.heat-cell.l3 { background-color: rgba(255, 255, 255, 0.68); }
+.heat-cell.l4 { background-color: var(--text); }
+.heat-legend { display: grid; grid-template-columns: repeat(4, 16px); gap: 2px; }
+
 /* ---- Check-in jako chat ---- */
 .chat { display: flex; flex-direction: column; gap: 20px; }
 .chat-step { display: flex; flex-direction: column; gap: 8px; }
