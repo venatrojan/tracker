@@ -81,7 +81,7 @@ jen když není uložený check-in. V check-inu jde dát „Připomenout za hodi
 
 ## Po přidání úkolů (17. 12. 2026)
 
-- [ ] Znovu nasadit funkce kvůli ranní notifikaci s úkoly a pocitem 1–10:
+- [x] Znovu nasadit funkce kvůli ranní notifikaci s úkoly a pocitem 1–10:
   ```bash
   cd tracker && git pull && firebase deploy --only functions:tracker
   ```
