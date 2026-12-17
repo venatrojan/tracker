@@ -7,15 +7,11 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Tracker">
-  <meta name="theme-color" content="#0D1424">
+  <meta name="theme-color" content="#000000">
   <title>Tracker</title>
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="icon" type="image/svg+xml" href="icon.svg">
-
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@500;700;800&family=Azeret+Mono:wght@500;700&display=swap" rel="stylesheet">
 
   <!-- Firebase Compat SDK (stejná verze jako Kávový deník) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
@@ -23,7 +19,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-functions-compat.js"></script>
 
-  <link rel="stylesheet" href="css/styles.css?v=2026-12-17.2">
+  <link rel="stylesheet" href="css/styles.css?v=2026-12-17.3">
 </head>
 <body>
   <header class="app-header">
@@ -59,7 +55,7 @@
 
   <script>
     // Verze appky: při každé změně zvýšit tady, u CSS výše i ve version.json (viz CLAUDE.md)
-    window.APP_VERSION = '2026-12-17.2';
+    window.APP_VERSION = '2026-12-17.3';
     ['js/util.js', 'js/store.js', 'js/cloud.js', 'js/app.js', 'js/views/today.js', 'js/views/checkin.js', 'js/views/activity.js', 'js/views/settings.js', 'js/main.js'].forEach(src => {
       const el = document.createElement('script');
       el.src = src + '?v=' + window.APP_VERSION;

@@ -33,12 +33,15 @@ větším úkolem ji přečti a drž se jí. Když je něco nejasné nebo v rozp
   změna nesmí rozbít přístup Kávového deníku.
 
 ## Design
-- Řiď se skilly `emil-design-eng` a `web-design-guidelines`.
+- Řiď se `DESIGN.md` (Apple, převzatý z VoltAgent/awesome-design-md) a skilly `emil-design-eng`
+  a `web-design-guidelines`. Při rozporu má přednost tenhle soubor, a když není jasné, co platí, zeptej se.
 - Principy převzaté z Kávového deníku: max 3 velikosti písma (body min. 16 px), 4pt grid, akcentová barva
-  jen na věcech, na které se kliká, jedno hlavní tlačítko na stránku, stejné zaoblení všude, žádné stíny,
+  jen na věcech, na které se kliká, jedno hlavní tlačítko na stránku, žádné stíny,
   glow ani gradienty, dotykové plochy min. 48 px, žádné emoji, desetinná čárka.
 - Pohyb: animovat jen `transform`/`opacity`, UI pod 300 ms, nikdy `ease-in` ani `transition: all`,
   respektovat `prefers-reduced-motion`.
-- Výchozí tmavý režim. Barvy jsou vlastní, ne z Kávového deníku: na začátku navrhni 2–3 varianty
-  a nech Václava vybrat.
+- Výchozí tmavý režim v tmavých tónech z `DESIGN.md`: pozadí #000, karty #1D1D1F, akcent modrá
+  (#2997FF na text a obrysy, #0071E3 jako výplň tlačítek). Písmo systémové (SF Pro), velikosti 17 / 22 / 34 px,
+  váhy 400 a 600.
+- Zaoblení podle `DESIGN.md`: tlačítka, čipy a jednořádková pole jako pilulky, karty 18 px, drobnosti 8 px.
 - Rychlost zadávání je priorita: ráno do 10 s, večerní check-in do 1 minuty.
