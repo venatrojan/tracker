@@ -117,7 +117,7 @@ iOS nedovolí widget webové appce, proto widgety kreslí aplikace Scriptable (z
 
 Widgety se obnovují zhruba po 15 minutách (kdy přesně, rozhoduje iOS). Klepnutí otevře tracker v Safari.
 Whoop hodnoty budou „–“, dokud nebude napojený Whoop (sekce E).
-- [ ] Znovu nasadit funkce kvůli checklistu bez sociálních sítí:
+- [x] Znovu nasadit funkce kvůli checklistu bez sociálních sítí:
   ```bash
   cd tracker && git pull && firebase deploy --only functions:tracker
   ```
