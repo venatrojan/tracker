@@ -86,6 +86,14 @@ jen když není uložený check-in. V check-inu jde dát „Připomenout za hodi
   cd tracker && git pull && firebase deploy --only functions:tracker
   ```
 
+## Po fázi 3a – přehledy (17. 12. 2026)
+
+- [ ] Znovu nasadit funkce kvůli rozpisu zápasů ze screenshotu, připomínce před zápasem a AI shrnutí týdne:
+  ```bash
+  cd tracker && git pull && firebase deploy --only functions:tracker
+  ```
+- [ ] Přehledy → Rozpis zápasů: vyplnit svůj tým a nahrát screenshoty rozpisu (is.fotbal nebo Flashscore, příprava).
+
 ## E. Whoop (až bude náramek)
 
 14. [Whoop Developer Dashboard](https://developer-dashboard.whoop.com) → přihlásit se Whoop účtem → Create Team → **Create App**:

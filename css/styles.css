@@ -100,7 +100,7 @@ button { background: none; border: 0; cursor: pointer; touch-action: manipulatio
 .bottom-nav {
   position: fixed; bottom: 0; left: 50%; transform: translateX(-50%);
   width: 100%; max-width: 560px; z-index: 40;
-  display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
   background-color: var(--bg);
   border-top: 1px solid var(--line);
   padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px));
@@ -270,6 +270,15 @@ input[type="time"].input { font-variant-numeric: tabular-nums; -webkit-appearanc
 /* Nahrání souboru: input schovaný vizuálně, ne display:none (iOS pak neotevře výběr) */
 .file-btn { position: relative; overflow: hidden; cursor: pointer; }
 .file-input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+
+/* ---- Přehledy: mřížka týdne (řádky checklistu × Po–Ne) ---- */
+.wk-grid { display: grid; grid-template-columns: 64px repeat(7, 1fr); gap: 4px; align-items: center; text-align: center; }
+.wk-label { text-align: left; }
+.wk-today { color: var(--text); font-weight: 600; }
+.wk-cell { height: 28px; border-radius: var(--r-sm); background-color: var(--surface-2); }
+.wk-cell.on { background-color: var(--text); }
+.wk-cell.none { background-color: transparent; border: 1px solid var(--line); }
+.wk-cell.twice { background-color: transparent; border: 2px solid var(--danger); }
 
 /* ---- Check-in jako chat ---- */
 .chat { display: flex; flex-direction: column; gap: 20px; }

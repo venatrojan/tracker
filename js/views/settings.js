@@ -80,7 +80,7 @@ function wipeHtml() {
     c.tasks.length + ' ' + plural(c.tasks.length, 'úkol', 'úkoly', 'úkolů');
   return `<div class="stack-12 wipe">
     <span class="t-bold">Smazat data</span>
-    <p class="t-muted">Smaže dny, aktivity a úkoly do zvoleného dne včetně. Nastavení a Kávový deník zůstanou.</p>
+    <p class="t-muted">Smaže dny, aktivity, úkoly, zápasy a cíle týdnů do zvoleného dne včetně. Nastavení a Kávový deník zůstanou.</p>
     ${fieldHtml('wipeDate', 'Do dne', `<input id="wipeDate" class="input" type="date" value="${esc(key)}">`)}
     ${ui.wipeConfirm
       ? `<p class="t-danger">Opravdu smazat ${esc(summary)} do ${esc(fmtDay(key))}? Nejde to vrátit.</p>
@@ -118,6 +118,7 @@ VIEWS.settings = {
         </form>`)}
 
       ${sectionHtml('whoop', 'Whoop', whoopSettingsHtml)}
+      ${sectionHtml('export', 'Export dat', exportHtml)}
 
       ${sectionHtml('account', 'Účet', () => accountHtml() + wipeHtml())}
 
@@ -243,3 +244,119 @@ ACTIONS.whoopDisconnect = () => pushAction(async () => {
   await callFn('whoopDisconnect');
   return 'Whoop odpojený, stažená data zůstala';
 });
+
+// ==================== Export: CSV pro R / Python a záloha všech dat v JSON ====================
+
+function csvCell(v) {
+  if (v === null || v === undefined) return '';
+  const s = Array.isArray(v) ? v.join('|') : String(v);
+  return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+
+function toCsv(cols, rows) {
+  return [cols.join(','), ...rows.map(r => cols.map(c => csvCell(r[c])).join(','))].join('\n') + '\n';
+}
+
+function sumAlcohol(alc) { return Object.values(alc || {}).reduce((a, b) => a + (Number(b) || 0), 0); }
+
+// Jeden řádek na den: check-in, štítky, screen time, kofein a Whoop
+function daysCsv() {
+  const keys = [...new Set([...Object.keys(store.days), ...Object.keys(store.whoop || {})])].sort();
+  const whoopCols = new Set();
+  keys.forEach(k => Object.keys(whoopOf(k) || {}).forEach(c => { if (!['workouts', 'date', 'updatedAt'].includes(c)) whoopCols.add(c); }));
+  const custom = store.settings.customTags;
+  const rows = keys.map(k => {
+    const d = getDay(k);
+    const t = d.tags || {};
+    const w = whoopOf(k) || {};
+    const cs = d.coffeeDiary || {};
+    const row = {
+      date: k, weekday: WD_SHORT[(parseYmd(k).getDay() + 6) % 7], checkinDone: !!d.checkinDone, mood: d.mood ?? null,
+      suppMorning: !!d.suppMorning, suppEvening: !!d.suppEvening,
+      coffeeCount: cs.count ?? null, coffeeLast: cs.last ?? null,
+      caffeineElsewhere: (d.caffeineExtra || []).length, caffeineElsewhereLast: (d.caffeineExtra || []).slice().sort().pop() || null,
+      alcoholTotal: sumAlcohol(d.alcohol), alcoholBeer: (d.alcohol || {}).beer || 0, alcoholWine: (d.alcohol || {}).wine || 0,
+      alcoholSpirits: (d.alcohol || {}).spirits || 0, alcoholOther: (d.alcohol || {}).other || 0,
+      socialMin: d.screenTime ? d.screenTime.socialMin ?? null : null, screenTotalMin: d.screenTime ? d.screenTime.totalMin ?? null : null,
+      place: t.place ?? null, partner: t.partner ?? null, exam: t.exam ?? null, lateMeal: t.lateMeal ?? null,
+      shift: t.shift ?? null, phoneInBed: t.phoneInBed ?? null, regen: t.regen || []
+    };
+    custom.forEach(ct => { row['tag_' + ct.name] = !!(t.custom || {})[ct.id]; });
+    whoopCols.forEach(c => { row['whoop_' + c] = w[c] ?? null; });
+    return row;
+  });
+  const cols = rows.length ? Object.keys(rows[0]) : ['date'];
+  return toCsv(cols, rows);
+}
+
+const ACT_COLS = ['id', 'date', 'type', 'source', 'start', 'end', 'name', 'intensity', 'strain', 'durationMin', 'totalKg',
+  'competition', 'opponent', 'venue', 'scoreUs', 'scoreThem', 'minutes', 'conceded', 'cleanSheet', 'rating', 'feeling', 'note', 'whoopId'];
+
+function activitiesCsv() {
+  const rows = Object.values(store.activities).sort((a, b) => (a.date + (a.start || '')).localeCompare(b.date + (b.start || '')));
+  return toCsv(ACT_COLS, rows);
+}
+
+// Série z posilovny: jeden řádek na sérii
+function setsCsv() {
+  const rows = [];
+  Object.values(store.activities).filter(a => a.type === 'gym').sort((a, b) => a.date.localeCompare(b.date)).forEach(a => {
+    (a.exercises || []).forEach((e, ei) => (e.sets || []).forEach((s, si) => rows.push({
+      date: a.date, activityId: a.id, exerciseNo: ei + 1, exercise: e.name, setNo: si + 1, reps: s.reps ?? null, seconds: s.seconds ?? null, weightKg: s.weight ?? null
+    })));
+  });
+  return toCsv(['date', 'activityId', 'exerciseNo', 'exercise', 'setNo', 'reps', 'seconds', 'weightKg'], rows);
+}
+
+function tasksCsv() {
+  const rows = Object.values(store.tasks).sort((a, b) => a.due.localeCompare(b.due)).map(t => ({ ...t, doneAt: t.doneAt ? new Date(t.doneAt).toISOString() : null }));
+  return toCsv(['id', 'title', 'due', 'done', 'doneAt'], rows);
+}
+
+function matchesCsv() {
+  return toCsv(['id', 'date', 'time', 'opponent', 'competition', 'venue'], matchesSorted());
+}
+
+function weekGoalsCsv() {
+  const rows = [];
+  Object.keys(store.weeks).sort().forEach(k => (store.weeks[k].goals || []).forEach(g => rows.push({ week: k, title: g.title, done: !!g.done, result: g.result || null })));
+  return toCsv(['week', 'title', 'done', 'result'], rows);
+}
+
+const EXPORTS = {
+  days: ['tracker-dny', daysCsv],
+  activities: ['tracker-aktivity', activitiesCsv],
+  sets: ['tracker-posilovna-serie', setsCsv],
+  tasks: ['tracker-ukoly', tasksCsv],
+  matches: ['tracker-zapasy', matchesCsv],
+  goals: ['tracker-cile-tydne', weekGoalsCsv]
+};
+
+function downloadFile(name, text, type) {
+  const blob = new Blob([text], { type });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
+
+function exportHtml() {
+  return `<p class="t-muted">CSV s desetinnou tečkou a čárkou mezi sloupci (pro R, Python i Excel). Záloha JSON obsahuje všechno včetně nastavení.</p>
+    <div class="grid-2">
+      ${Object.entries({ days: 'Dny', activities: 'Aktivity', sets: 'Série posilovny', tasks: 'Úkoly', matches: 'Zápasy', goals: 'Cíle týdnů' })
+        .map(([k, l]) => `<button type="button" class="btn btn-sec" data-act="exportCsv" data-k="${k}">${l}</button>`).join('')}
+    </div>
+    <button type="button" class="btn btn-sec btn-full" data-act="exportJson">Záloha všech dat (JSON)</button>`;
+}
+
+ACTIONS.exportCsv = d => {
+  const [name, fn] = EXPORTS[d.k];
+  downloadFile(name + '-' + todayKey() + '.csv', '\ufeff' + fn(), 'text/csv;charset=utf-8');
+};
+ACTIONS.exportJson = () => {
+  const { dirty, ...data } = store;
+  downloadFile('tracker-zaloha-' + todayKey() + '.json', JSON.stringify({ exportedAt: new Date().toISOString(), version: window.APP_VERSION, ...data }, null, 1), 'application/json');
+};

@@ -52,14 +52,14 @@ function fileToJpegBase64(file, maxSide = 1568) {
   });
 }
 
-// kind: 'screentime' | 'trainheroic', files: 1–6 screenshotů, jdou v jednom volání. Obrázky se nikam neukládají.
+// kind: 'screentime' | 'trainheroic' | 'schedule', files: 1–6 screenshotů, jdou v jednom volání. Obrázky se nikam neukládají.
 const MAX_SCREENSHOTS = 6;
-async function readScreenshot(kind, files) {
+async function readScreenshot(kind, files, extra) {
   files = Array.from(files);
   if (files.length > MAX_SCREENSHOTS) throw new Error('Najednou jde poslat nejvíc ' + MAX_SCREENSHOTS + ' screenshotů.');
   const images = await Promise.all(files.map(f => fileToJpegBase64(f)));
   const data = images.length === 1 ? { image: images[0] } : { images };
-  return callFn('readScreenshot', { kind, ...data, mediaType: 'image/jpeg' });
+  return callFn('readScreenshot', { ...(extra || {}), kind, ...data, mediaType: 'image/jpeg' });
 }
 
 // Tolerantní minuty: „85“, „1:25“, „1 h 25“, „1h25m“

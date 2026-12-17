@@ -39,6 +39,21 @@ export function pragueNow(date) {
   return { key, hhmm };
 }
 
+// Den o n dní dál ('RRRR-MM-DD')
+export function addDayKey(key, n) {
+  return new Date(Date.parse(key + 'T12:00:00Z') + n * 24 * 3600e3).toISOString().slice(0, 10);
+}
+
+// Večer před zápasem z rozpisu (ve 21:00): kdy a s kým, a cíl spánku
+export const MATCH_EVE = '21:00';
+export function matchEveMessage(match, sleepH) {
+  const when = match.time ? 'v ' + match.time + ' ' : '';
+  const vs = match.opponent ? 'proti ' + match.opponent : 'zápas';
+  const where = match.venue === 'home' ? ', doma' : match.venue === 'away' ? ', venku' : '';
+  const h = String(sleepH || 8).replace('.', ',');
+  return { title: 'Zítra zápas', body: `Zítra ${when}${vs}${where}. Dnes aspoň ${h} h spánku.`, url: './?go=stats', tag: 'match' };
+}
+
 export const MESSAGES = {
   morning: { title: 'Jak se cítíš?', body: 'Ťukni 1–10, než se podíváš do Whoopu.', url: './?go=mood', tag: 'morning' },
   evening: { title: 'Večerní check-in', body: 'Zabere minutu.', url: './?go=checkin', tag: 'evening' }
@@ -55,8 +70,8 @@ export function morningMessage(day, tasks, key) {
 }
 
 // Rozhodne, které notifikace teď poslat. meta = stav posílání, day = dnešní záznam,
-// tasks = nehotové úkoly. Vrací { send: [zprávy], patch: změny meta }.
-export function decideNotifications({ now, settings, meta, day, tasks }) {
+// tasks = nehotové úkoly, match = zítřejší zápas z rozpisu. Vrací { send: [zprávy], patch: změny meta }.
+export function decideNotifications({ now, settings, meta, day, tasks, match }) {
   const { key, hhmm } = pragueNow(new Date(now));
   const notify = (settings && settings.notify) || {};
   const morning = notify.morning || '09:00';
@@ -70,6 +85,11 @@ export function decideNotifications({ now, settings, meta, day, tasks }) {
   if (hhmm >= morning && hhmm < '12:00' && m.morningSent !== key && morningMsg) {
     send.push(morningMsg);
     patch.morningSent = key;
+  }
+
+  if (match && hhmm >= MATCH_EVE && hhmm < '23:59' && m.matchSent !== key) {
+    send.push(matchEveMessage(match, settings && settings.goals && settings.goals.sleepH));
+    patch.matchSent = key;
   }
 
   const snoozed = m.snoozeUntil && now < m.snoozeUntil;

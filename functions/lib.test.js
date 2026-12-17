@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
-import { socialMinutes, toKgSets, pragueNow, decideNotifications, morningMessage, whoopDays, cycleDayKey, whoopSignatureOk, wakeNotification } from './lib.js';
+import { socialMinutes, toKgSets, pragueNow, decideNotifications, morningMessage, whoopDays, cycleDayKey, whoopSignatureOk, wakeNotification, addDayKey, matchEveMessage } from './lib.js';
 
 // 17. 12. 2026 je zimní čas: Praha = UTC+1
 const at = hm => Date.parse('2026-12-17T' + hm + ':00+01:00');
@@ -130,4 +130,21 @@ test('Whoop: ranní notifikace po spánku jen dopoledne a jednou', () => {
   assert.equal(wakeNotification({ now: at('13:00'), sleepMin: 400 }), null);
   assert.equal(wakeNotification({ now: at('06:15'), sleepMin: 400, meta: { morningSent: '2026-12-17' } }), null);
   assert.equal(wakeNotification({ now: at('06:15'), sleepMin: 400, day: { mood: 7 } }), null);
+});
+
+test('další den přes konec měsíce a roku', () => {
+  assert.equal(addDayKey('2026-12-31', 1), '2027-01-01');
+  assert.equal(addDayKey('2027-03-28', 1), '2027-03-29');
+});
+
+test('večer před zápasem jednou ve 21:00', () => {
+  const match = { date: '2026-12-18', time: '15:00', opponent: 'Jablonec', venue: 'away' };
+  assert.equal(decideNotifications({ now: at('20:45'), match }).send.length, 0);
+  const r = decideNotifications({ now: at('21:00'), match, settings: { goals: { sleepH: 8.5 } } });
+  assert.equal(r.send[0].tag, 'match');
+  assert.equal(r.send[0].body, 'Zítra v 15:00 proti Jablonec, venku. Dnes aspoň 8,5 h spánku.');
+  assert.equal(r.patch.matchSent, '2026-12-17');
+  assert.equal(decideNotifications({ now: at('21:15'), match, meta: { matchSent: '2026-12-17' } }).send.length, 0);
+  assert.equal(decideNotifications({ now: at('21:00') }).send.length, 0);
+  assert.equal(matchEveMessage({ opponent: '' }, null).body, 'Zítra zápas. Dnes aspoň 8 h spánku.');
 });

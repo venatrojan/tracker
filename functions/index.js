@@ -12,7 +12,7 @@ import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { z } from 'zod';
 import * as webpush from 'web-push';
 import { randomBytes } from 'node:crypto';
-import { socialMinutes, toKgSets, pragueNow, decideNotifications, whoopDays, whoopSignatureOk, wakeNotification } from './lib.js';
+import { socialMinutes, toKgSets, pragueNow, decideNotifications, whoopDays, whoopSignatureOk, wakeNotification, addDayKey } from './lib.js';
 
 initializeApp();
 const db = getFirestore();
@@ -64,6 +64,16 @@ const WorkoutSchema = z.object({
   }))
 });
 
+const ScheduleSchema = z.object({
+  matches: z.array(z.object({
+    date: z.string(),
+    time: z.string().nullable(),
+    opponent: z.string().nullable(),
+    venue: z.enum(['home', 'away']).nullable(),
+    competition: z.enum(['league', 'cup', 'friendly']).nullable()
+  }))
+});
+
 const KINDS = {
   screentime: {
     schema: ScreenTimeSchema,
@@ -87,6 +97,19 @@ const KINDS = {
       '- For each set: reps, seconds for timed sets, weight and its unit (kg or lb) if shown; null for anything not shown. "each leg" or "each side" does not change the numbers.\n' +
       '- A warm-up or prep block written as free text (e.g. "Warm Up - ...", RPE, rounds, many sub-exercises like A1 A2 A3) is one entry: its title as the name and no sets. Do not list its sub-exercises.\n' +
       'Do not invent sets that are not visible.'
+  },
+  // Rozpis zápasů (is.fotbal, Flashscore, rozpis přípravy); tým a dnešek posílá frontend
+  schedule: {
+    schema: ScheduleSchema,
+    prompt: ({ team, today }) => 'These are screenshots of a football match schedule (the UI may be in Czech, e.g. is.fotbal.cz, Flashscore or a list of pre-season friendlies). ' +
+      `Today is ${today}. ` + (team ? `The user plays for the team "${team}" (names may be shortened or written slightly differently). ` : 'The user\'s team is not given: it is the team that appears in every match. ') +
+      'List every match of the user\'s team that is visible, once, in date order:\n' +
+      '- date: YYYY-MM-DD. If the year is not shown, use the nearest date on or after today.\n' +
+      '- time: kick-off as HH:MM (24 h), null if not shown.\n' +
+      '- opponent: the other team\'s name exactly as displayed.\n' +
+      '- venue: "home" if the user\'s team is the home team (listed first, or marked doma), "away" if it is the away team, null if unclear.\n' +
+      '- competition: "league" for league matches (mistrovské utkání, soutěž, kolo), "cup" for cup matches (pohár), "friendly" for friendlies and pre-season (přátelské, příprava, turnaj), null if unclear.\n' +
+      'Report only matches that are visible. Do not invent dates or times.'
   }
 };
 
@@ -113,6 +136,8 @@ export const readScreenshot = onCall({ secrets: [ANTHROPIC_API_KEY], timeoutSeco
   const images = Array.isArray(req.data?.images) ? req.data.images : [image];
   const cfg = KINDS[kind];
   if (!cfg) throw new HttpsError('invalid-argument', 'Neznámý typ screenshotu.');
+  const team = String(req.data?.team || '').slice(0, 60).replace(/["\n]/g, ' ');
+  const today = /^\d{4}-\d{2}-\d{2}$/.test(req.data?.today || '') ? req.data.today : pragueNow(new Date()).key;
   if (images.length > MAX_IMAGES) throw new HttpsError('invalid-argument', 'Najednou jde poslat nejvíc ' + MAX_IMAGES + ' screenshotů.');
   if (!images.every(i => typeof i === 'string' && i) || images.reduce((n, i) => n + i.length, 0) > 9_000_000) throw new HttpsError('invalid-argument', 'Chybí obrázek nebo jsou moc velké.');
   if (!MEDIA_TYPES.includes(mediaType)) throw new HttpsError('invalid-argument', 'Nepodporovaný formát obrázku.');
@@ -129,7 +154,7 @@ export const readScreenshot = onCall({ secrets: [ANTHROPIC_API_KEY], timeoutSeco
         role: 'user',
         content: [
           ...images.map(data => ({ type: 'image', source: { type: 'base64', media_type: mediaType, data } })),
-          { type: 'text', text: cfg.prompt }
+          { type: 'text', text: typeof cfg.prompt === 'function' ? cfg.prompt({ team, today }) : cfg.prompt }
         ]
       }]
     });
@@ -146,6 +171,9 @@ export const readScreenshot = onCall({ secrets: [ANTHROPIC_API_KEY], timeoutSeco
   }
 
   const out = resp.parsed_output;
+  if (kind === 'schedule') {
+    return { matches: out.matches.filter(m => /^\d{4}-\d{2}-\d{2}$/.test(m.date)).map(m => ({ ...m, time: /^\d{1,2}:\d{2}$/.test(m.time || '') ? m.time.padStart(5, '0') : null })) };
+  }
   if (kind === 'screentime') {
     return { ...out, socialMinutes: socialMinutes(out.apps) };
   }
@@ -195,16 +223,18 @@ export const notifyTick = onSchedule({ schedule: 'every 15 minutes', timeZone: '
   const now = Date.now();
   const { key } = pragueNow(new Date(now));
   const metaRef = root.collection('meta').doc('notify');
-  const [rootSnap, metaSnap, daySnap, tasksSnap] = await Promise.all([
+  const [rootSnap, metaSnap, daySnap, tasksSnap, matchSnap] = await Promise.all([
     root.get(), metaRef.get(), root.collection('days').doc(key).get(),
-    root.collection('tasks').where('done', '==', false).get()
+    root.collection('tasks').where('done', '==', false).get(),
+    root.collection('matches').where('date', '==', addDayKey(key, 1)).limit(1).get()
   ]);
   const { send, patch } = decideNotifications({
     now,
     settings: rootSnap.exists ? rootSnap.data().settings : null,
     meta: metaSnap.exists ? metaSnap.data() : null,
     day: daySnap.exists ? daySnap.data() : null,
-    tasks: tasksSnap.docs.map(doc => doc.data())
+    tasks: tasksSnap.docs.map(doc => doc.data()),
+    match: matchSnap.empty ? null : matchSnap.docs[0].data()
   });
   if (Object.keys(patch).length) await metaRef.set(patch, { merge: true });
   if (!send.length) return;
@@ -405,4 +435,50 @@ export const whoopTick = onSchedule({ schedule: '5 6-23 * * *', timeZone: 'Europ
   const meta = (await whoopMetaRef(uid).get()).data() || {};
   if (!meta.connected) return;
   await syncWhoop(uid).catch(() => {});
+});
+
+// ==================== Týdenní AI shrnutí ====================
+// Frontend pošle spočítaná čísla týdne (žádné obrázky ani celá databáze), vrací se text a návrh cílů.
+
+const SummarySchema = z.object({
+  summary: z.string(),
+  goals: z.array(z.string())
+});
+
+const SUMMARY_PROMPT = 'Jsi stručný trenér a analytik dat. Dostaneš data jednoho týdne (pondělí až neděle) z osobního trackeru ' +
+  'sportovce (fotbalový brankář, student, posilovna). Pole whoop u dne jsou za noc před tím dnem (den probuzení), bedtime je usnutí večer toho dne. ' +
+  'checklist: true splněno, false nesplněno, null bez hodnocení. Chybějící hodnoty (null) nekomentuj jako selhání.\n' +
+  'summary: česky 3–4 věty. Hlavně fakta s konkrétními čísly: co se povedlo, co ne, srovnání s minulým týdnem, pokud data jsou. ' +
+  'Nanejvýš jeden postřeh o souvislosti chování a spánku nebo recovery, s poznámkou, že jde o jeden týden; nevyvozuj příčiny. ' +
+  'Tón: věcný, s lehkým nádechem trenéra, tykej, bez emoji a vykřičníků, desetinná čárka, časy jako 23:40. Nevymýšlej čísla, která v datech nejsou.\n' +
+  'goals: 1–3 konkrétní a ověřitelné cíle na příští týden, každý nejvýš 60 znaků, česky, vycházející z dat tohoto týdne.';
+
+export const weeklySummary = onCall({ secrets: [ANTHROPIC_API_KEY], timeoutSeconds: 90 }, async req => {
+  const uid = requireOwner(req);
+  const json = JSON.stringify(req.data || {});
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(req.data?.week || '') || json.length > 40000) throw new HttpsError('invalid-argument', 'Chybí nebo jsou moc velká data týdne.');
+  if (!(await countAiCall(uid))) throw new HttpsError('resource-exhausted', 'Dnešní limit AI volání je vyčerpaný.');
+
+  const client = new Anthropic({ apiKey: ANTHROPIC_API_KEY.value() });
+  let resp;
+  try {
+    resp = await client.messages.parse({
+      model: MODEL,
+      max_tokens: 2000,
+      system: SUMMARY_PROMPT,
+      output_config: { effort: 'low', format: zodOutputFormat(SummarySchema) },
+      messages: [{ role: 'user', content: 'Data týdne (JSON):\n' + json }]
+    });
+  } catch (err) {
+    logger.error('Claude API chyba', { kind: 'week', status: err.status, message: err.message });
+    if (err instanceof Anthropic.RateLimitError) throw new HttpsError('resource-exhausted', 'Claude API je přetížené, zkus to za chvíli.');
+    if (err instanceof Anthropic.AuthenticationError) throw new HttpsError('failed-precondition', 'Neplatný API klíč ke Claude.');
+    throw new HttpsError('unavailable', 'Claude API teď neodpovídá, zkus to znovu.');
+  }
+  logger.info('Claude usage', { kind: 'week', stop: resp.stop_reason, usage: resp.usage });
+  if (resp.stop_reason === 'refusal' || resp.stop_reason === 'max_tokens' || !resp.parsed_output) {
+    throw new HttpsError('internal', 'Shrnutí se nepovedlo, zkus to znovu.');
+  }
+  const out = resp.parsed_output;
+  return { summary: out.summary.trim(), goals: out.goals.map(g => g.trim()).filter(Boolean).slice(0, 3) };
 });

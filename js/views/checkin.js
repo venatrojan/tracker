@@ -23,6 +23,7 @@ function ciEnsure() {
   const steps = ['mood', 'activities'];
   if (d.checkinDone || !d.suppMorning || !d.suppEvening) steps.push('supps');
   steps.push('caffeine', 'alcohol', 'screentime', 'tags');
+  if (parseYmd(ui.date).getDay() === 0) steps.push('week'); // v neděli týdenní přehled a cíle
   // pocit vyplněný ráno se ukáže jako hotová odpověď, jde změnit
   ui.ci = { date: ui.date, steps, step: d.checkinDone ? steps.length : d.mood ? 1 : 0, edit: null, addingCaffeine: false, animate: null, st: { phase: 'idle' } };
   return ui.ci;
@@ -254,6 +255,39 @@ const CI_STEPS = {
         </div>
         <button type="button" class="btn btn-sec btn-full" data-act="ciNext">Dál</button>`;
     }
+  },
+  // Jen v neděli: jak dopadl týden, vyhodnocení cílů a 1–3 cíle na příští týden
+  week: {
+    q: () => 'Konec týdne. Jak dopadly cíle a co dál?',
+    summary: () => {
+      const goals = getWeek(addDays(weekStartKey(ui.date), 7)).goals || [];
+      return goals.length ? 'Příští týden: ' + goals.map(g => g.title).join(', ') : 'Bez cílů na příští týden';
+    },
+    controls: () => {
+      const mon = weekStartKey(ui.date);
+      const next = addDays(mon, 7);
+      const s = weekStats(mon);
+      const wk = getWeek(mon);
+      const open = (wk.goals || []).filter(g => !g.done);
+      const nextGoals = getWeek(next).goals || [];
+      const sugg = ((wk.summary || {}).goals || []).filter(t => !nextGoals.some(g => g.title === t));
+      const full = nextGoals.length >= MAX_WEEK_GOALS;
+      return `<p class="t-muted">Checklist ${s.pct === null ? '–' : s.pct} %, posilovna ${s.gym} z 3.</p>
+        ${wk.summary ? `<p>${esc(wk.summary.text)}</p>` : ''}
+        ${ui.summaryBusy === mon ? '<p class="t-muted" role="status">Shrnuju týden…</p>' : ''}
+        ${ui.summaryError ? `<p class="t-danger">${esc(ui.summaryError)}</p>` : ''}
+        ${!wk.summary && ui.summaryBusy !== mon && cloudReady() ? `<button type="button" class="btn btn-sec btn-full" data-act="weekSummary" data-w="${mon}">Shrnout týden</button>` : ''}
+        ${open.map(g => `<div class="stack-8"><span class="t-bold">${esc(g.title)}</span>${segHtml('ciGoalRes', g.id, GOAL_RESULTS, g.result || null)}</div>`).join('')}
+        <div class="stack-8">
+          <span class="t-muted">Cíle na příští týden (nejvýš ${MAX_WEEK_GOALS})</span>
+          ${nextGoals.length || (sugg.length && !full) ? `<div class="chips">
+            ${nextGoals.map(g => `<button type="button" class="chip selected" data-act="ciGoalRemove" data-id="${esc(g.id)}" aria-label="Odebrat cíl ${esc(g.title)}">${esc(g.title)} ×</button>`).join('')}
+            ${full ? '' : sugg.map(t => `<button type="button" class="chip" data-act="ciGoalSugg" data-t="${esc(t)}">+ ${esc(t)}</button>`).join('')}
+          </div>` : ''}
+          ${full ? '' : `<form class="goal-form" data-w="${next}"><input class="input" type="text" maxlength="120" enterkeyhint="done" placeholder="Nový cíl" aria-label="Nový cíl na příští týden"></form>`}
+        </div>
+        <button type="button" class="btn btn-sec btn-full" data-act="ciNext">Dál</button>`;
+    }
   }
 };
 
@@ -312,6 +346,7 @@ VIEWS.checkin = {
     loadCoffeeDiary();
     const ci = ui.ci;
     if (!ci || ci.date !== ui.date) return;
+    bindGoalForms();
     const up = viewRoot.querySelector('[data-upload="screentime"]');
     if (up) up.addEventListener('change', () => { if (up.files.length) uploadScreenTime(ci, up.files); });
     if (ci.animate === null) return;
@@ -353,7 +388,11 @@ ACTIONS.ciWhoopType = d => {
   const w = whoopPending(ui.date).find(x => x.id === d.k);
   if (w) pushRoute('activity', { draft: whoopDraft(ui.date, w, d.v) });
 };
-ACTIONS.addActivity = () => pushRoute('activity', { draft: { date: ui.date, type: 'football_training' } });
+// V den zápasu z rozpisu začne nová aktivita rovnou jako zápas (pokud ještě není uložený)
+ACTIONS.addActivity = () => {
+  const match = matchOn(ui.date) && !activitiesFor(ui.date).some(a => a.type === 'football_match');
+  pushRoute('activity', { draft: { date: ui.date, type: match ? 'football_match' : 'football_training' } });
+};
 ACTIONS.editActivity = d => {
   const a = store.activities[d.id];
   if (a) pushRoute('activity', { draft: clone(a) });
@@ -394,6 +433,13 @@ ACTIONS.tagRegen = d => {
   setTag(ui.date, 'regen', regen);
   render();
 };
+ACTIONS.ciGoalRes = d => { patchWeekGoal(weekStartKey(ui.date), d.k, { result: d.v }); render(); };
+ACTIONS.ciGoalRemove = d => {
+  const next = addDays(weekStartKey(ui.date), 7);
+  updateWeek(next, { goals: (getWeek(next).goals || []).filter(g => g.id !== d.id) });
+  render();
+};
+ACTIONS.ciGoalSugg = d => { addWeekGoal(addDays(weekStartKey(ui.date), 7), d.t); render(); };
 ACTIONS.ciMood = d => {
   updateDay(ui.date, { mood: Number(d.v), moodScale: 10, moodAt: Date.now() });
   ACTIONS.ciNext();
