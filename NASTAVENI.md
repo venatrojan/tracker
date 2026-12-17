@@ -6,6 +6,7 @@ Kroky, které musí udělat Václav sám (účty, platby, klíče). Hotové krok
 
 - [x] Firestore pravidla: blok pro `tracker/{uid}` přidán (17. 12. 2026), Kávový deník funguje dál.
 - [x] Tracker na ploše iPhonu, přihlášení stejným účtem jako Kávový deník.
+- [x] Nasazení funkcí, kroky 6–10 (17. 12. 2026): klíče ve Firebase secrets, všechny 4 funkce běží na Node.js 24, staré obrazy se mažou po 1 dni.
 
 ## Zbývá (fáze 2)
 
@@ -29,7 +30,7 @@ Při tomhle objemu by se mělo všechno vejít do bezplatných limitů (asi 3 00
 
 Odhad: Haiku 5.5 stojí 0,10 USD za milion vstupních tokenů, jeden screenshot má zhruba 1–2 tisíce tokenů, takže měsíc čtení screenshotů vyjde na jednotky centů.
 
-## C. Nasazení funkcí (jednou z počítače)
+## C. Nasazení funkcí (hotovo 17. 12. 2026, postup pro příště)
 
 6. Nainstaluj [Node.js 24 LTS](https://nodejs.org/en/download), pak v terminálu:
    ```bash
