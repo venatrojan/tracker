@@ -88,7 +88,7 @@ jen když není uložený check-in. V check-inu jde dát „Připomenout za hodi
 
 ## Po fázi 3a – přehledy (17. 12. 2026)
 
-- [ ] Znovu nasadit funkce kvůli rozpisu zápasů ze screenshotu, připomínce před zápasem a AI shrnutí týdne:
+- [x] Znovu nasadit funkce kvůli rozpisu zápasů ze screenshotu, připomínce před zápasem a AI shrnutí týdne:
   ```bash
   cd tracker && git pull && firebase deploy --only functions:tracker
   ```
