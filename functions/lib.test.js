@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
-import { socialMinutes, toKgSets, pragueNow, decideNotifications, morningMessage, whoopDays, cycleDayKey, whoopSignatureOk, wakeNotification, eveningTime, addDayKey, matchEveMessage, widgetPayload, tokenOk } from './lib.js';
+import { socialMinutes, toKgSets, pragueNow, decideNotifications, morningMessage, whoopDays, cycleDayKey, whoopSignatureOk, wakeNotification, eveningTime, bedtimeHint, addDayKey, matchEveMessage, widgetPayload, tokenOk } from './lib.js';
 
 // 17. 12. 2026 je zimní čas: Praha = UTC+1
 const at = hm => Date.parse('2026-12-17T' + hm + ':00+01:00');
@@ -73,7 +73,7 @@ const sample = {
     { id: 93800, start: '2026-12-15T23:10:00.000Z', end: '2026-12-16T22:40:00.000Z', score_state: 'SCORED', score: { strain: 8.9 }, step_count: null }
   ],
   recoveries: [
-    { cycle_id: 93845, sleep_id: SLEEP_ID, score_state: 'SCORED', score: { recovery_score: 67, resting_heart_rate: 52, hrv_rmssd_milli: 61.7 } },
+    { cycle_id: 93845, sleep_id: SLEEP_ID, score_state: 'SCORED', score: { recovery_score: 67, resting_heart_rate: 52, hrv_rmssd_milli: 61.7, spo2_percentage: 96.42, skin_temp_celsius: 33.712 } },
     { cycle_id: 99999, sleep_id: 'x', score_state: 'SCORED', score: { recovery_score: 10 } }
   ],
   sleeps: [
@@ -81,12 +81,15 @@ const sample = {
       score: { sleep_performance_percentage: 88, sleep_efficiency_percentage: 91.4,
         sleep_needed: { baseline_milli: 27000000, need_from_sleep_debt_milli: 1800000, need_from_recent_strain_milli: 600000, need_from_recent_nap_milli: -1800000 },
         stage_summary: { total_in_bed_time_milli: 27000000, total_awake_time_milli: 1800000, total_no_data_time_milli: 0,
-          total_light_sleep_time_milli: 12600000, total_slow_wave_sleep_time_milli: 5400000, total_rem_sleep_time_milli: 6300000 } } },
+          total_light_sleep_time_milli: 12600000, total_slow_wave_sleep_time_milli: 5400000, total_rem_sleep_time_milli: 6300000,
+          disturbance_count: 7, sleep_cycle_count: 4 },
+        respiratory_rate: 15.28, sleep_consistency_percentage: 81 } },
     { id: 'nap', start: '2026-12-17T13:00:00.000Z', end: '2026-12-17T13:30:00.000Z', nap: true, score_state: 'SCORED',
       score: { stage_summary: { total_light_sleep_time_milli: 1800000, total_slow_wave_sleep_time_milli: 0, total_rem_sleep_time_milli: 0 } } }
   ],
   workouts: [
-    { id: 'w2', start: '2026-12-17T17:30:00.000Z', end: '2026-12-17T19:10:00.000Z', sport_name: 'soccer', score_state: 'SCORED', score: { strain: 14.24, average_heart_rate: 141, max_heart_rate: 187 } },
+    { id: 'w2', start: '2026-12-17T17:30:00.000Z', end: '2026-12-17T19:10:00.000Z', sport_name: 'soccer', score_state: 'SCORED', score: { strain: 14.24, average_heart_rate: 141, max_heart_rate: 187, kilojoule: 3010.6, distance_meter: null,
+      zone_durations: { zone_zero_milli: 300000, zone_one_milli: 600000, zone_two_milli: 1200000, zone_three_milli: 1800000, zone_four_milli: 1500000, zone_five_milli: 600000 } } },
     { id: 'w1', start: '2026-12-17T07:00:00.000Z', end: '2026-12-17T07:12:00.000Z', sport_name: 'walking', score_state: 'PENDING_SCORE' },
     { id: 'late', start: '2026-12-18T00:30:00.000Z', end: '2026-12-18T01:00:00.000Z', sport_name: 'running', score: { strain: 5 } }
   ]
@@ -109,6 +112,15 @@ test('Whoop: data ke dni', () => {
   assert.equal(d.sleepStart, '2026-12-16T22:40:00.000Z');
   assert.equal(d.sleepEnd, '2026-12-17T06:10:00.000Z');
   assert.equal(d.sleepNeedMin, 460); // 7,5 h + 30 + 10 − 30 min
+  assert.equal(d.sleepDebtMin, 30);
+  assert.deepEqual([d.deepMin, d.remMin, d.lightMin, d.awakeMin, d.inBedMin, d.disturbances, d.sleepCycles], [90, 105, 210, 30, 450, 7, 4]);
+  assert.equal(d.respRate, 15.3);
+  assert.equal(d.sleepConsistency, 81);
+  assert.equal(d.spo2, 96.4);
+  assert.equal(d.skinTemp, 33.71);
+  assert.deepEqual(d.workouts.find(w => w.id === 'w2').zones, [5, 10, 20, 30, 25, 10]);
+  assert.equal(d.workouts.find(w => w.id === 'w2').kj, 3011);
+  assert.equal(d.workouts.find(w => w.id === 'w1').zones, null);
   assert.equal(d.strain, 12.3);
   assert.equal(d.steps, 11234);
   assert.deepEqual(d.workouts.map(w => [w.id, w.min, w.strain]), [['w1', 12, null], ['w2', 100, 14.2], ['late', 30, 5]]); // 1:30 ještě patří ke 17.
@@ -194,4 +206,14 @@ test('večerní připomínka: 22:15, po tréninku nejdřív 2 h 15 min po konci'
   assert.equal(decideNotifications({ now: at('22:45'), meta: { morningSent: '2026-12-17' }, whoop: w('20:30') }).send[0].tag, 'evening');
   assert.equal(decideNotifications({ now: Date.parse('2026-12-18T00:30:00+01:00'), meta: { morningSent: '2026-12-17' }, whoop: w('22:30') }).send.length, 0);
   assert.equal(decideNotifications({ now: Date.parse('2026-12-18T00:45:00+01:00'), meta: { morningSent: '2026-12-17' }, whoop: w('22:30') }).send[0].tag, 'evening');
+});
+
+test('kdy jít spát: průměrné probuzení − potřeba spánku', () => {
+  const day = (date, end) => ({ date, sleepEnd: end });
+  const recent = [day('2026-12-16', '2026-12-16T06:00:00Z'), { ...day('2026-12-17', '2026-12-17T06:20:00Z'), sleepNeedMin: 490, sleepDebtMin: 40 }];
+  assert.equal(bedtimeHint(recent, '2026-12-17'), 'Dluh 40 min, jdi spát do 23:00.'); // probuzení 7:10, potřeba 8 h 10 min
+  assert.equal(bedtimeHint([{ ...recent[1], sleepDebtMin: 5 }], '2026-12-17'), 'Jdi spát do 23:10.');
+  assert.equal(bedtimeHint([recent[0]], '2026-12-17'), '');
+  const r = decideNotifications({ now: at('22:15'), meta: { morningSent: '2026-12-17' }, bedtime: 'Jdi spát do 23:10.' });
+  assert.equal(r.send[0].body, 'Zabere minutu. Jdi spát do 23:10.');
 });

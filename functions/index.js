@@ -12,7 +12,7 @@ import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { z } from 'zod';
 import * as webpush from 'web-push';
 import { randomBytes } from 'node:crypto';
-import { socialMinutes, toKgSets, pragueNow, decideNotifications, whoopDays, whoopSignatureOk, wakeNotification, addDayKey, widgetPayload, tokenOk } from './lib.js';
+import { socialMinutes, toKgSets, pragueNow, decideNotifications, whoopDays, whoopSignatureOk, wakeNotification, bedtimeHint, addDayKey, widgetPayload, tokenOk } from './lib.js';
 
 initializeApp();
 const db = getFirestore();
@@ -229,8 +229,9 @@ export const notifyTick = onSchedule({ schedule: 'every 15 minutes', timeZone: '
     root.get(), metaRef.get(), root.collection('days').doc(key).get(),
     root.collection('tasks').where('done', '==', false).get(),
     root.collection('matches').where('date', '==', addDayKey(key, 1)).limit(1).get(),
-    root.collection('whoop').doc(key).get()
+    root.collection('whoop').where('date', '>=', addDayKey(key, -6)).get()
   ]);
+  const recent = whoopSnap.docs.map(doc => doc.data());
   const { send, patch } = decideNotifications({
     now,
     settings: rootSnap.exists ? rootSnap.data().settings : null,
@@ -238,7 +239,8 @@ export const notifyTick = onSchedule({ schedule: 'every 15 minutes', timeZone: '
     day: daySnap.exists ? daySnap.data() : null,
     tasks: tasksSnap.docs.map(doc => doc.data()),
     match: matchSnap.empty ? null : matchSnap.docs[0].data(),
-    whoop: whoopSnap.exists ? whoopSnap.data() : null
+    whoop: recent.find(w => w.date === key) || null,
+    bedtime: bedtimeHint(recent, key)
   });
   if (Object.keys(patch).length) await metaRef.set(patch, { merge: true });
   if (!send.length) return;

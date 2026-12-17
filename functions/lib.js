@@ -88,7 +88,23 @@ export function eveningTime(settings, whoop) {
   return at;
 }
 
-export function decideNotifications({ now, settings, meta, day, tasks, match, whoop }) {
+// Do večerní připomínky: spánkový dluh a kdy jít spát (průměrné probuzení posledních dní − potřeba spánku podle Whoopu)
+export function bedtimeHint(recent, key) {
+  const docs = (recent || []).filter(Boolean);
+  const today = docs.find(d => d.date === key) || {};
+  const wakes = docs.filter(d => d.sleepEnd).map(d => {
+    const [h, m] = pragueNow(new Date(d.sleepEnd)).hhmm.split(':').map(Number);
+    return h * 60 + m;
+  });
+  if (!today.sleepNeedMin || !wakes.length) return '';
+  const wake = wakes.reduce((a, b) => a + b, 0) / wakes.length;
+  const bed = Math.floor(((wake - today.sleepNeedMin) % 1440 + 1440) % 1440 / 5) * 5;
+  const at = String(Math.floor(bed / 60)).padStart(2, '0') + ':' + String(bed % 60).padStart(2, '0');
+  const debt = today.sleepDebtMin >= 15 ? 'Dluh ' + today.sleepDebtMin + ' min, j' : 'J';
+  return debt + 'di spát do ' + at + '.';
+}
+
+export function decideNotifications({ now, settings, meta, day, tasks, match, whoop, bedtime }) {
   const { key, hhmm } = pragueNow(new Date(now));
   const notify = (settings && settings.notify) || {};
   const morning = notify.morning || '09:00';
@@ -113,7 +129,7 @@ export function decideNotifications({ now, settings, meta, day, tasks, match, wh
   const snoozeDue = m.snoozeUntil && now >= m.snoozeUntil;
   const eveningDue = dayMin(hhmm) >= dayMin(evening) && m.eveningSent !== key;
   if (!d.checkinDone && !snoozed && (snoozeDue || eveningDue)) {
-    send.push(MESSAGES.evening);
+    send.push(bedtime ? { ...MESSAGES.evening, body: MESSAGES.evening.body + ' ' + bedtime } : MESSAGES.evening);
     patch.eveningSent = key;
   }
   if (snoozeDue) patch.snoozeUntil = null;
@@ -136,7 +152,9 @@ export function cycleDayKey(cycle) {
 // Spánek a recovery patří ke dni probuzení, strain a kroky k cyklu toho dne, tréninky ke dni začátku (den od 4:00).
 export function whoopDays({ cycles = [], recoveries = [], sleeps = [], workouts = [] }) {
   const days = {};
-  const day = key => (days[key] ||= { recovery: null, hrv: null, rhr: null, sleepMin: null, sleepPerf: null, sleepEff: null, sleepStart: null, sleepEnd: null, sleepNeedMin: null, strain: null, steps: null, workouts: [] });
+  const day = key => (days[key] ||= { recovery: null, hrv: null, rhr: null, sleepMin: null, sleepPerf: null, sleepEff: null, sleepStart: null, sleepEnd: null, sleepNeedMin: null,
+    deepMin: null, remMin: null, lightMin: null, awakeMin: null, inBedMin: null, disturbances: null, sleepCycles: null,
+    sleepDebtMin: null, sleepConsistency: null, respRate: null, spo2: null, skinTemp: null, strain: null, steps: null, workouts: [] });
   const cycleKey = {};
 
   cycles.forEach(c => {
@@ -163,6 +181,17 @@ export function whoopDays({ cycles = [], recoveries = [], sleeps = [], workouts 
     const need = s.score.sleep_needed;
     d.sleepNeedMin = need ? minutes((need.baseline_milli || 0) + (need.need_from_sleep_debt_milli || 0) +
       (need.need_from_recent_strain_milli || 0) + (need.need_from_recent_nap_milli || 0)) : null;
+    d.sleepDebtMin = need && need.need_from_sleep_debt_milli != null ? minutes(need.need_from_sleep_debt_milli) : null;
+    // fáze spánku a dech
+    d.deepMin = minutes(st.total_slow_wave_sleep_time_milli);
+    d.remMin = minutes(st.total_rem_sleep_time_milli);
+    d.lightMin = minutes(st.total_light_sleep_time_milli);
+    d.awakeMin = minutes(st.total_awake_time_milli);
+    d.inBedMin = minutes(st.total_in_bed_time_milli);
+    d.disturbances = st.disturbance_count ?? null;
+    d.sleepCycles = st.sleep_cycle_count ?? null;
+    d.sleepConsistency = s.score.sleep_consistency_percentage ?? null;
+    d.respRate = s.score.respiratory_rate != null ? Math.round(s.score.respiratory_rate * 10) / 10 : null;
   });
 
   recoveries.filter(r => r.score_state === 'SCORED' && r.score && cycleKey[r.cycle_id]).forEach(r => {
@@ -170,6 +199,9 @@ export function whoopDays({ cycles = [], recoveries = [], sleeps = [], workouts 
     d.recovery = r.score.recovery_score ?? null;
     d.hrv = r.score.hrv_rmssd_milli != null ? Math.round(r.score.hrv_rmssd_milli) : null;
     d.rhr = r.score.resting_heart_rate ?? null;
+    // SpO2 a teplota kůže jen z novějších náramků, jinak null
+    d.spo2 = r.score.spo2_percentage != null ? Math.round(r.score.spo2_percentage * 10) / 10 : null;
+    d.skinTemp = r.score.skin_temp_celsius != null ? Math.round(r.score.skin_temp_celsius * 100) / 100 : null;
   });
 
   workouts.filter(w => w.end).forEach(w => {
@@ -182,7 +214,11 @@ export function whoopDays({ cycles = [], recoveries = [], sleeps = [], workouts 
       sport: w.sport_name || '',
       strain: w.score && w.score.strain != null ? Math.round(w.score.strain * 10) / 10 : null,
       avgHr: (w.score && w.score.average_heart_rate) ?? null,
-      maxHr: (w.score && w.score.max_heart_rate) ?? null
+      maxHr: (w.score && w.score.max_heart_rate) ?? null,
+      // minuty v tepových zónách 0–5, energie a vzdálenost
+      zones: w.score && w.score.zone_durations ? ['zero', 'one', 'two', 'three', 'four', 'five'].map(z => minutes(w.score.zone_durations['zone_' + z + '_milli'])) : null,
+      kj: w.score && w.score.kilojoule != null ? Math.round(w.score.kilojoule) : null,
+      distanceM: w.score && w.score.distance_meter != null ? Math.round(w.score.distance_meter) : null
     });
   });
   Object.values(days).forEach(d => d.workouts.sort((a, b) => a.start.localeCompare(b.start)));
