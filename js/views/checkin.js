@@ -264,7 +264,7 @@ VIEWS.checkin = {
     if (!el) return;
     if (el.animate) {
       el.animate(reducedMotion() ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'translateY(0)' }],
-        { duration: 220, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
+        { duration: 220, easing: EASE_OUT });
     }
     const r = el.getBoundingClientRect();
     if (r.bottom > window.innerHeight - 96) {

@@ -101,10 +101,10 @@ button { background: none; border: 0; cursor: pointer; touch-action: manipulatio
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
   min-height: 52px; padding: 4px; border-radius: var(--r-sm);
   color: var(--muted); font-weight: 600; line-height: 20px;
-  transition: transform 160ms var(--ease-out), color 160ms var(--ease-out);
+  transition: transform 160ms var(--ease-out);
 }
 .nav-btn.active { color: var(--accent); }
-.nav-btn:active { transform: scale(0.95); }
+.nav-btn:active { transform: scale(0.97); }
 
 /* ---- Karty ---- */
 .card { background-color: var(--surface); border-radius: var(--r-card); padding: 20px; }
@@ -114,9 +114,9 @@ button { background: none; border: 0; cursor: pointer; touch-action: manipulatio
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   min-height: 48px; padding: 12px 24px; border-radius: var(--r-pill);
   font-weight: 400; text-align: center;
-  transition: transform 160ms var(--ease-out), background-color 160ms var(--ease-out), opacity 160ms var(--ease-out);
+  transition: transform 160ms var(--ease-out), opacity 160ms var(--ease-out);
 }
-.btn:active { transform: scale(0.95); }
+.btn:active { transform: scale(0.97); }
 .btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
 .btn-full { width: 100%; }
 .btn-primary { background-color: var(--accent-fill); color: var(--on-accent); min-height: 52px; }
@@ -128,7 +128,7 @@ button { background: none; border: 0; cursor: pointer; touch-action: manipulatio
   color: var(--accent); font-weight: 400;
   transition: transform 160ms var(--ease-out), opacity 160ms var(--ease-out);
 }
-.btn-link:active { transform: scale(0.95); opacity: 0.7; }
+.btn-link:active { transform: scale(0.97); opacity: 0.7; }
 .btn-danger { color: var(--danger); }
 
 /* ---- Segmentový přepínač ---- */
@@ -139,10 +139,10 @@ button { background: none; border: 0; cursor: pointer; touch-action: manipulatio
 .seg-btn {
   min-height: 44px; padding: 8px 4px; border-radius: var(--r-pill);
   color: var(--text); font-weight: 600; line-height: 20px;
-  transition: transform 160ms var(--ease-out), background-color 150ms var(--ease-out), color 150ms var(--ease-out);
+  transition: transform 160ms var(--ease-out);
 }
 .seg-btn.active { background-color: var(--accent-fill); color: var(--on-accent); }
-.seg-btn:active { transform: scale(0.95); }
+.seg-btn:active { transform: scale(0.97); }
 .card .seg { background-color: var(--bg); }
 
 /* ---- Škála 1–5 / 1–10 ---- */
@@ -151,11 +151,11 @@ button { background: none; border: 0; cursor: pointer; touch-action: manipulatio
   min-height: 52px; border-radius: var(--r-pill);
   background-color: var(--surface-2); border: 1px solid var(--line);
   font-variant-numeric: tabular-nums; font-weight: 600; color: var(--text);
-  transition: transform 160ms var(--ease-out), background-color 150ms var(--ease-out), color 150ms var(--ease-out);
+  transition: transform 160ms var(--ease-out);
 }
 .scale-10 .scale-btn { min-height: 48px; }
 .scale-btn.selected { background-color: var(--accent-fill); border-color: var(--accent-fill); color: var(--on-accent); }
-.scale-btn:active { transform: scale(0.95); }
+.scale-btn:active { transform: scale(0.97); }
 
 /* ---- Čipy ---- */
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -163,10 +163,10 @@ button { background: none; border: 0; cursor: pointer; touch-action: manipulatio
   min-height: 48px; padding: 12px 16px; border-radius: var(--r-pill);
   background-color: var(--surface-2); border: 1px solid var(--line);
   color: var(--text); font-weight: 600; line-height: 20px;
-  transition: transform 160ms var(--ease-out), background-color 150ms var(--ease-out), color 150ms var(--ease-out);
+  transition: transform 160ms var(--ease-out);
 }
 .chip.selected { background-color: var(--accent-fill); border-color: var(--accent-fill); color: var(--on-accent); }
-.chip:active { transform: scale(0.95); }
+.chip:active { transform: scale(0.97); }
 .type-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 
 /* ---- Checklist ---- */
@@ -184,7 +184,6 @@ button.check-row:active { transform: scale(0.98); }
   flex: none; width: 32px; height: 32px; border-radius: 50%;
   display: flex; align-items: center; justify-content: center;
   border: 2px solid var(--accent); color: var(--on-accent);
-  transition: background-color 150ms var(--ease-out);
 }
 .check-box.on { background-color: var(--accent-fill); border-color: var(--accent-fill); }
 .check-box.auto { border-color: var(--line); color: var(--text); }
@@ -221,7 +220,7 @@ input[type="time"].input { font-variant-numeric: tabular-nums; -webkit-appearanc
   color: var(--accent); font-size: var(--fs-title); font-weight: 600;
   transition: transform 160ms var(--ease-out);
 }
-.btn-step:active { transform: scale(0.95); }
+.btn-step:active { transform: scale(0.97); }
 .btn-step:disabled { opacity: 0.4; transform: none; }
 
 .badge {
@@ -272,7 +271,9 @@ input[type="time"].input { font-variant-numeric: tabular-nums; -webkit-appearanc
   .nav-btn.active:hover { color: var(--accent); }
 }
 
+/* Omezený pohyb: žádné posuny ani změny velikosti, stisk jen zprůhlední */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { transition-property: color, background-color, border-color, opacity !important; }
+  *, *::before, *::after { transition-property: opacity !important; }
+  button:active, .btn:active, .file-btn:active { transform: none !important; opacity: 0.7; }
   .toast, .toast.show { transform: translate(-50%, 0); }
 }

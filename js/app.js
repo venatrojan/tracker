@@ -37,13 +37,14 @@ function render(dir) {
   if (dir) animateView(dir);
 }
 
-// Přechod obrazovek: jen transform/opacity, ease-out, pod 300 ms
+// Přechod do formuláře a zpět: jen transform/opacity, odchod rychlejší než příchod.
+// Přepínání záložek se neanimuje (je mnohokrát denně).
 function animateView(dir) {
-  if (!viewRoot.animate) return;
+  if (!viewRoot.animate || (dir !== 'push' && dir !== 'pop')) return;
   const rm = reducedMotion();
-  const from = rm || dir === 'fade' ? { opacity: 0 } : { opacity: 0, transform: `translateX(${dir === 'push' ? 24 : -24}px)` };
-  const to = rm || dir === 'fade' ? { opacity: 1 } : { opacity: 1, transform: 'translateX(0)' };
-  viewRoot.animate([from, to], { duration: dir === 'fade' ? 150 : 220, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
+  const from = rm ? { opacity: 0 } : { opacity: 0, transform: `translateX(${dir === 'push' ? 24 : -24}px)` };
+  const to = rm ? { opacity: 1 } : { opacity: 1, transform: 'translateX(0)' };
+  viewRoot.animate([from, to], { duration: dir === 'push' ? 220 : 160, easing: EASE_OUT });
 }
 
 function switchRoot(view) {
@@ -57,7 +58,7 @@ function switchRoot(view) {
     ui.stack = [{ view }];
   }
   window.scrollTo(0, 0);
-  render('fade');
+  render();
 }
 
 function pushRoute(view, params) {
@@ -156,3 +157,6 @@ function dayWord(key) {
 }
 
 const CHECK_ICON = '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>';
+
+// iOS Safari bez posluchače touchstart ignoruje :active, stisk by neměl odezvu
+document.addEventListener('touchstart', () => {}, { passive: true });

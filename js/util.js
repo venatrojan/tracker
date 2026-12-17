@@ -55,4 +55,6 @@ function esc(s) {
 function newId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
 function clone(o) { return JSON.parse(JSON.stringify(o)); }
 
+// Stejná křivka jako --ease-out v CSS
+const EASE_OUT = 'cubic-bezier(0.23, 1, 0.32, 1)';
 const reducedMotion = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
