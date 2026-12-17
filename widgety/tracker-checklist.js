@@ -1,5 +1,5 @@
 // Tracker – denní checklist (Scriptable, malý nebo střední widget)
-// Stejné položky jako checklist na Dnešku. Suplementy se odškrtávají v appce.
+// Položky jako checklist na Dnešku bez sociálních sítí (ty se vyplňují až večer). Suplementy se odškrtávají v appce.
 // Návod je v NASTAVENI.md, sekce Widgety na ploše.
 
 const API = 'https://europe-west1-kavovy-denik-b303c.cloudfunctions.net/trackerWidget';
@@ -51,7 +51,6 @@ function errorWidget(w, msg) {
 function valueText(it) {
   if (!has(it.value)) return '';
   if (it.label === 'Spánek') return Math.floor(it.value / 60) + ' h ' + (it.value % 60) + ' min';
-  if (it.label === 'Sociální sítě') return fmtNum(it.value) + ' min';
   return fmtNum(it.value);
 }
 

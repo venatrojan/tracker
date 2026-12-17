@@ -106,10 +106,11 @@ export function decideNotifications({ now, settings, meta, day, tasks, match }) 
 
 // ==================== Widgety (Scriptable) ====================
 
-const WIDGET_GOALS = { steps: 10000, socialMin: 120, sleepH: 8 };
+const WIDGET_GOALS = { steps: 10000, sleepH: 8 };
 const num = v => (v === null || v === undefined || Number.isNaN(Number(v)) ? null : Number(v));
 
-// Data pro widgety na ploše: Whoop dne a denní checklist (stejné položky jako na Dnešku).
+// Data pro widgety na ploše: Whoop dne a denní checklist (jako na Dnešku, ale bez sociálních sítí,
+// čas u obrazovky se nahrává až večer).
 // whoop: dokument whoop/{den}, nebo starší day.whoop; settings: kořenový dokument tracker/{uid}.settings
 export function widgetPayload({ key, day, whoop, settings }) {
   const d = day || {};
@@ -119,11 +120,9 @@ export function widgetPayload({ key, day, whoop, settings }) {
     recovery: num(src.recovery), sleepMin: num(src.sleepMin), sleepPerf: num(src.sleepPerf),
     sleepNeedMin: num(src.sleepNeedMin), strain: num(src.strain), steps: num(src.steps)
   } : null;
-  const social = d.screenTime ? num(d.screenTime.socialMin) : null;
   const auto = (label, value, done) => ({ label, value, done: value === null ? null : done });
   const checklist = [
     auto('Kroky', w && w.steps, w && w.steps >= g.steps),
-    auto('Sociální sítě', social, social <= g.socialMin),
     auto('Spánek', w && w.sleepMin, w && w.sleepMin >= g.sleepH * 60),
     { label: 'Ranní suplementy', value: null, done: d.suppMorning === true },
     { label: 'Večerní suplementy', value: null, done: d.suppEvening === true }
@@ -132,7 +131,7 @@ export function widgetPayload({ key, day, whoop, settings }) {
   return {
     date: key,
     whoop: w,
-    goals: { steps: g.steps, sleepMin: Math.round(g.sleepH * 60), socialMin: g.socialMin },
+    goals: { steps: g.steps, sleepMin: Math.round(g.sleepH * 60) },
     checklist,
     done: known.filter(i => i.done).length,
     total: known.length

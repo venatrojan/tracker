@@ -88,16 +88,16 @@ test('widget: Whoop z kolekce whoop, checklist podle cílů', () => {
     settings: { goals: { steps: 9000 } }
   });
   assert.deepEqual(p.whoop, { recovery: 72, sleepMin: 462, sleepPerf: 88, sleepNeedMin: 500, strain: 12.4, steps: 10400 });
-  assert.deepEqual(p.checklist.map(i => i.done), [true, false, false, true, false]);
+  assert.deepEqual(p.checklist.map(i => i.done), [true, false, true, false]);
   assert.equal(p.done, 2);
-  assert.equal(p.total, 5);
+  assert.equal(p.total, 4);
   assert.equal(p.goals.sleepMin, 480);
 });
 
 test('widget: bez Whoopu a bez dne', () => {
   const p = widgetPayload({ key: '2026-12-17' });
   assert.equal(p.whoop, null);
-  assert.deepEqual(p.checklist.map(i => i.done), [null, null, null, false, false]);
+  assert.deepEqual(p.checklist.map(i => i.done), [null, null, false, false]);
   assert.equal(p.total, 2);
   // starší model: whoop přímo u dne
   assert.equal(widgetPayload({ key: 'x', day: { whoop: { steps: 5 } } }).whoop.steps, 5);
