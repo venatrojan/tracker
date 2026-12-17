@@ -185,6 +185,11 @@ VIEWS.stats = {
       ${goalsCardHtml(mon)}
       ${summaryCardHtml(mon)}
       ${matchesCardHtml()}
+      <section class="stack-8">
+        <button type="button" class="list-row" data-act="openGoalie"><span class="t-bold">Brankář</span><span class="t-muted">Sezóna, čistá konta, hodnocení</span></button>
+        <button type="button" class="list-row" data-act="openGym"><span class="t-bold">Posilovna</span><span class="t-muted">Vývoj vah a osobní rekordy</span></button>
+        <button type="button" class="list-row" data-act="openYear"><span class="t-bold">Rok</span><span class="t-muted">Heatmapa a měsíční průměry</span></button>
+      </section>
     </div>`;
   },
   bind() { bindGoalForms(); }

@@ -187,7 +187,8 @@ ACTIONS.afSave = () => {
       feeling: a.feeling || null
     });
   }
+  const records = rec.type === 'gym' ? newRecords(rec) : [];
   saveActivity(rec);
-  toast('Aktivita uložena');
+  toast(records.length ? 'Nový osobní rekord: ' + records.join(', ') : 'Aktivita uložena');
   goBack();
 };

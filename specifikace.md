@@ -211,11 +211,11 @@ Přehledy dostanou vlastní záložku: Dnešek | Úkoly | Check-in | Přehledy. 
 - [x] Nedělní týden: mřížka checklistu, procento splnění, „nikdy nevynech dvakrát“, posilovna, vlastní cíle, průměr spánku, recovery a kroků, rozptyl času usínání; AI shrnutí (fakta s lehkým trenérským tónem) s návrhem cílů na další týden k potvrzení
 - [x] Export do CSV a záloha všech dat v JSON (dny, aktivity, série posilovny, úkoly, zápasy, cíle týdnů)
 
-*3b – únor*
+*3b – únor* – hotové 17. 12. 2026 (odhad maxima vzorcem Epley ze sérií do 12 opakování; heatmapa: řádek = měsíc, sloupec = den)
 
-- [ ] Brankářská karta: odehrané i nadcházející zápasy, filtr podle soutěže, minuty, čistá konta, inkasované góly, vývoj vlastního hodnocení
-- [ ] Posilovna: počet tréninků, vývoj vah u hlavních cviků, odhad maxima na 1 opakování, osobní rekordy (po potvrzení screenshotu krátké „nový osobní rekord“)
-- [ ] Roční heatmapa s přepínačem metriky (checklist, recovery, pocit, spánek), klepnutí na den otevře jeho záznam
+- [x] Brankářská karta: odehrané i nadcházející zápasy, filtr podle soutěže, minuty, čistá konta, inkasované góly, vývoj vlastního hodnocení
+- [x] Posilovna: počet tréninků, vývoj vah u hlavních cviků, odhad maxima na 1 opakování, osobní rekordy (po potvrzení screenshotu krátké „nový osobní rekord“)
+- [x] Roční heatmapa s přepínačem metriky (checklist, recovery, pocit, spánek), klepnutí na den otevře jeho záznam
 
 *3c – březen a dál (až bude dost nocí)*
 
