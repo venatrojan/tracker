@@ -91,6 +91,8 @@ Platí, dokud je Václav nezmění. Při změně uprav i tenhle seznam.
   toast 260 / 200 ms, nový krok check-inu 220 ms (posun 8 px).
 - `prefers-reduced-motion`: žádný pohyb ani zmenšení, jen průhlednost (stisk = opacity 0,7).
 - Na iOS je kvůli `:active` prázdný pasivní posluchač `touchstart` na konci `app.js`, nemazat.
+- iOS 26 (ověřeno na iPhonu): pás pod stavovým řádkem systém rozmazává, proto má hlavička nahoře +12 px.
+  Fixní spodní lišta na stránce kratší než obrazovka „plave“, proto `body { min-height: calc(100lvh + 1px) }`.
 - Desetinná čárka i v sériích posilovny („5×102,5“).
 
 **Testování v cloudu**
