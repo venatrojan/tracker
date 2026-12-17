@@ -109,8 +109,7 @@ export function decideNotifications({ now, settings, meta, day, tasks, match }) 
 const WIDGET_GOALS = { steps: 10000, sleepH: 8 };
 const num = v => (v === null || v === undefined || Number.isNaN(Number(v)) ? null : Number(v));
 
-// Data pro widgety na ploše: Whoop dne a denní checklist (jako na Dnešku, ale bez sociálních sítí,
-// čas u obrazovky se nahrává až večer).
+// Data pro widgety na ploše: Whoop dne a denní checklist (stejné položky jako na Dnešku).
 // whoop: dokument whoop/{den}, nebo starší day.whoop; settings: kořenový dokument tracker/{uid}.settings
 export function widgetPayload({ key, day, whoop, settings }) {
   const d = day || {};

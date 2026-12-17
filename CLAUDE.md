@@ -67,6 +67,7 @@ Platí, dokud je Václav nezmění. Při změně uprav i tenhle seznam.
 - Štítky místo (Praha, Liberec, cesta), partner a zkouškové se přenášejí do dalších dnů, dokud se nezmění.
 - Spodní lišta Dnešek | Úkoly | Check-in | Přehledy, Nastavení je podobrazovka z ikonky vpravo nahoře na Dnešku.
 - Pocit 1–10 (`moodScale: 10`, starší 1–5 přepočítá `migrateMood`). Notifikace otevírá `?go=mood`.
+- Denní checklist: kroky, spánek, ranní a večerní suplementy (sociální sítě vyřazené, screen time se nahrává až večer).
 - Whoop se ukládá ke dni jako `whoop: { recovery, sleepMin, strain, steps }`, dlaždice a checklist ho čtou, až bude.
 - Kávový deník: čte se `users/{uid}` → `coffees[].brews[].createdAt`, snímek se uloží ke dni při check-inu.
 

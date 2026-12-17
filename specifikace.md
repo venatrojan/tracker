@@ -59,12 +59,12 @@ Dnešek ukazuje vždy jen dnešek. V check-inu je nahoře pilulka s vybraným dn
 
 ## Denní checklist a týdenní cíle
 
-Denní checklist má pět položek: tři se odškrtnou samy (nedají se odkliknout, vpravo je naměřená hodnota), dvě ťuknutím. Cíle a limity jdou změnit v nastavení bez úprav kódu.
+Denní checklist má čtyři položky: dvě se odškrtnou samy (nedají se odkliknout, vpravo je naměřená hodnota), dvě ťuknutím.
+Sociální sítě v checklistu nejsou (od 17. 12. 2026), screen time se nahrává až večer; limit zůstává v check-inu a přehledech. Cíle a limity jdou změnit v nastavení bez úprav kódu.
 
 | Položka | Jak se splní | Výchozí hodnota |
 | --- | --- | --- |
 | Kroky | automaticky z Whoopu | 10 000 |
-| Sociální sítě | automaticky ze screenshotu screen time | pod 120 min (X, TikTok, Instagram) |
 | Spánek | automaticky z Whoopu | aspoň 8 h |
 | Ranní suplementy | ťuknutí kdykoliv během dne | — |
 | Večerní suplementy | ťuknutí nebo ve večerním check-inu | — |
@@ -216,7 +216,7 @@ Přehledy dostanou vlastní záložku: Dnešek | Úkoly | Check-in | Přehledy. 
 - [x] Brankářská karta: odehrané i nadcházející zápasy, filtr podle soutěže, minuty, čistá konta, inkasované góly, vývoj vlastního hodnocení
 - [x] Posilovna: počet tréninků, vývoj vah u hlavních cviků, odhad maxima na 1 opakování, osobní rekordy (po potvrzení screenshotu krátké „nový osobní rekord“)
 - [x] Roční heatmapa s přepínačem metriky (checklist, recovery, pocit, spánek), klepnutí na den otevře jeho záznam
-- [x] Widgety na ploše iPhonu přes Scriptable (`widgety/`): kruhy recovery, spánek, výkon spánku a strain; kroky (i na zamčenou obrazovku); denní checklist bez sociálních sítí
+- [x] Widgety na ploše iPhonu přes Scriptable (`widgety/`): kruhy recovery, spánek, výkon spánku a strain; kroky (i na zamčenou obrazovku); denní checklist
 
 *3c – březen a dál (až bude dost nocí)*
 
