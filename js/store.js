@@ -31,7 +31,8 @@ const LS_KEY = 'tracker_data_v1';
 
 const DEFAULT_SETTINGS = {
   goals: { steps: 10000, socialMin: 120, sleepH: 8, activityMin: 20 },
-  customTags: [] // [{ id, name }]
+  customTags: [], // [{ id, name }]
+  notify: { morning: '09:00', evening: '22:00' }
 };
 
 // Štítky, které se přenášejí z předchozího dne, a jejich výchozí hodnoty
@@ -51,6 +52,7 @@ function mergeSettings(s) {
   const out = clone(DEFAULT_SETTINGS);
   if (s && typeof s === 'object') {
     out.goals = { ...out.goals, ...(s.goals || {}) };
+    out.notify = { ...out.notify, ...(s.notify || {}) };
     if (Array.isArray(s.customTags)) out.customTags = s.customTags.filter(t => t && t.id && t.name);
   }
   return out;

@@ -22,9 +22,9 @@ function ciEnsure() {
   const d = getDay(ui.date);
   const steps = ['activities'];
   if (d.checkinDone || !d.suppMorning || !d.suppEvening) steps.push('supps');
-  steps.push('caffeine', 'alcohol', 'tags');
+  steps.push('caffeine', 'alcohol', 'screentime', 'tags');
   if ((d.mainThing || '').trim()) steps.push('main');
-  ui.ci = { date: ui.date, steps, step: d.checkinDone ? steps.length : 0, edit: null, addingCaffeine: false, animate: null };
+  ui.ci = { date: ui.date, steps, step: d.checkinDone ? steps.length : 0, edit: null, addingCaffeine: false, animate: null, st: { phase: 'idle' } };
   return ui.ci;
 }
 
@@ -133,6 +133,41 @@ const CI_STEPS = {
         <button type="button" class="btn btn-sec btn-full" data-act="ciNext">${alcoholSummary(alc) === 'Nic' ? 'Nic' : 'Dál'}</button>`;
     }
   },
+  screentime: {
+    q: () => 'Screenshot času u obrazovky',
+    summary: () => {
+      const s = getDay(ui.date).screenTime;
+      if (!s) return 'Bez screenshotu';
+      return 'Sociální sítě ' + (s.socialMin ?? '–') + ' min, celkem ' + (s.totalMin !== null && s.totalMin !== undefined ? fmtMinutes(s.totalMin) : '–');
+    },
+    controls: () => {
+      const st = ui.ci.st;
+      if (st.phase === 'loading') return '<p class="t-muted" role="status">Čtu screenshot…</p>';
+      if (st.phase === 'review') {
+        const r = st.data;
+        const apps = (r.apps || []).slice(0, 8).map(a => a.name + ' ' + a.minutes + ' min').join(', ');
+        return `${r.period === 'week' ? '<p class="t-danger">Vypadá to na týdenní přehled, zkontroluj čísla.</p>' : ''}
+          <div class="grid-2">
+            ${fieldHtml('stSocial', 'Sociální sítě (min)', `<input id="stSocial" class="input t-mono" type="text" inputmode="numeric" value="${esc(r.socialMin ?? '')}">`)}
+            ${fieldHtml('stTotal', 'Celkem (min)', `<input id="stTotal" class="input t-mono" type="text" inputmode="numeric" value="${esc(r.totalMin ?? '')}">`)}
+          </div>
+          ${apps ? `<p class="t-muted">${esc(apps)}</p>` : ''}
+          <div class="grid-2">
+            <button type="button" class="btn btn-sec" data-act="stCancel">Zrušit</button>
+            <button type="button" class="btn btn-sec" data-act="stConfirm">Potvrdit</button>
+          </div>`;
+      }
+      const saved = getDay(ui.date).screenTime;
+      return `${st.error ? `<p class="t-danger">${esc(st.error)}</p>` : ''}
+        ${cloudReady()
+          ? `<label class="btn btn-sec btn-full file-btn">${saved ? 'Nahrát nový screenshot' : 'Nahrát screenshot'}<input type="file" accept="image/*" class="file-input" data-upload="screentime"></label>`
+          : '<p class="t-muted">Čtení screenshotu funguje po přihlášení v Nastavení.</p>'}
+        <div class="grid-2">
+          <button type="button" class="btn btn-sec" data-act="stManual">Zadat ručně</button>
+          <button type="button" class="btn btn-sec" data-act="ciNext">${saved ? 'Dál' : 'Přeskočit'}</button>
+        </div>`;
+    }
+  },
   tags: {
     q: () => 'Změnilo se něco? Ťukni jen na změny.',
     summary: () => {
@@ -191,7 +226,11 @@ VIEWS.checkin = {
   render() {
     const ci = ciEnsure();
     const d = getDay(ui.date);
-    let html = `<div class="stack-20">${dateSegHtml()}<div class="chat">`;
+    let html = `<div class="stack-20">${dateSegHtml()}`;
+    if (ui.date === todayKey() && !d.checkinDone && cloudReady() && pushEnabledHere()) {
+      html += '<button type="button" class="btn btn-link" data-act="snooze">Připomenout za hodinu</button>';
+    }
+    html += '<div class="chat">';
     ci.steps.forEach((id, i) => {
       if (i > ci.step) return;
       const s = CI_STEPS[id];
@@ -217,6 +256,8 @@ VIEWS.checkin = {
   bind() {
     loadCoffeeDiary();
     const ci = ui.ci;
+    const up = viewRoot.querySelector('[data-upload="screentime"]');
+    if (up) up.addEventListener('change', () => { if (up.files[0]) uploadScreenTime(ci, up.files[0]); });
     if (ci.animate === null) return;
     const el = viewRoot.querySelector('.chat-step.enter');
     ci.animate = null;
@@ -305,4 +346,42 @@ ACTIONS.ciSave = () => {
   ui.ci = null;
   toast('Check-in uložen');
   switchRoot('today');
+};
+
+async function uploadScreenTime(ci, file) {
+  ci.st = { phase: 'loading' };
+  render();
+  try {
+    const r = await readScreenshot('screentime', file);
+    ci.st = { phase: 'review', data: { socialMin: r.socialMinutes, totalMin: r.totalMinutes, apps: r.apps, categories: r.categories, period: r.period, source: 'screenshot' } };
+  } catch (err) {
+    ci.st = { phase: 'idle', error: callErrorText(err) };
+  }
+  if (currentRoute().view === 'checkin') render();
+}
+
+ACTIONS.stManual = () => {
+  const s = getDay(ui.date).screenTime || {};
+  ciEnsure().st = { phase: 'review', data: { socialMin: s.socialMin ?? null, totalMin: s.totalMin ?? null, apps: [], categories: [], period: 'day', source: 'manual' } };
+  render();
+  document.getElementById('stSocial')?.focus();
+};
+ACTIONS.stCancel = () => { ciEnsure().st = { phase: 'idle' }; render(); };
+ACTIONS.stConfirm = () => {
+  const ci = ciEnsure();
+  const socialMin = parseMinutes(document.getElementById('stSocial').value);
+  const totalMin = parseMinutes(document.getElementById('stTotal').value);
+  if (socialMin === null) { toast('Vyplň minuty na sociálních sítích'); return; }
+  // ukládají se všechna vytažená čísla, obrázek ne
+  updateDay(ui.date, { screenTime: { ...ci.st.data, socialMin, totalMin, savedAt: Date.now() } });
+  ci.st = { phase: 'idle' };
+  ACTIONS.ciNext();
+};
+ACTIONS.snooze = async () => {
+  try {
+    await snoozeCheckin();
+    toast('Připomenu se v ' + hm(new Date(Date.now() + 3600e3)));
+  } catch (err) {
+    toast(callErrorText(err));
+  }
 };

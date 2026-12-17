@@ -1,0 +1,46 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { socialMinutes, toKgSets, pragueNow, decideNotifications } from './lib.js';
+
+// 17. 12. 2026 je zimní čas: Praha = UTC+1
+const at = hm => Date.parse('2026-12-17T' + hm + ':00+01:00');
+
+test('sociální sítě: jen X, TikTok, Instagram', () => {
+  assert.equal(socialMinutes([{ name: 'X', minutes: 20 }, { name: 'TikTok', minutes: 30 }, { name: 'Instagram', minutes: 5 }, { name: 'Safari', minutes: 99 }]), 55);
+  assert.equal(socialMinutes([]), 0);
+});
+
+test('libry na kg', () => {
+  assert.deepEqual(toKgSets([{ reps: 5, weight: 225, unit: 'lb' }, { reps: 8, weight: 80, unit: 'kg' }, { reps: 10, weight: null, unit: null }]),
+    [{ reps: 5, weight: 102 }, { reps: 8, weight: 80 }, { reps: 10, weight: null }]);
+});
+
+test('den začíná ve 4:00 pražského času', () => {
+  assert.deepEqual(pragueNow(new Date(at('22:00'))), { key: '2026-12-17', hhmm: '22:00' });
+  assert.equal(pragueNow(new Date(Date.parse('2026-12-18T01:30:00+01:00'))).key, '2026-12-17');
+  assert.equal(pragueNow(new Date(Date.parse('2026-12-18T04:00:00+01:00'))).key, '2026-12-18');
+});
+
+test('ranní notifikace jen bez pocitu a jen jednou', () => {
+  assert.equal(decideNotifications({ now: at('08:45') }).send.length, 0);
+  const r = decideNotifications({ now: at('09:00') });
+  assert.equal(r.send[0].tag, 'morning');
+  assert.equal(r.patch.morningSent, '2026-12-17');
+  assert.equal(decideNotifications({ now: at('09:15'), meta: { morningSent: '2026-12-17' } }).send.length, 0);
+  assert.equal(decideNotifications({ now: at('09:15'), day: { mood: 3 } }).send.length, 0);
+  assert.equal(decideNotifications({ now: at('12:15') }).send.length, 0);
+});
+
+test('večerní notifikace, vlastní čas a odložení', () => {
+  assert.equal(decideNotifications({ now: at('22:00'), meta: { morningSent: '2026-12-17' } }).send[0].tag, 'evening');
+  assert.equal(decideNotifications({ now: at('22:00'), day: { checkinDone: true, mood: 4 } }).send.length, 0);
+  assert.equal(decideNotifications({ now: at('21:30'), day: { mood: 4 }, settings: { notify: { evening: '21:30' } } }).send.length, 1);
+  // odloženo do 23:00
+  const snooze = at('23:00');
+  assert.equal(decideNotifications({ now: at('22:30'), day: { mood: 4 }, meta: { eveningSent: '2026-12-17', snoozeUntil: snooze } }).send.length, 0);
+  const due = decideNotifications({ now: at('23:00'), day: { mood: 4 }, meta: { eveningSent: '2026-12-17', snoozeUntil: snooze } });
+  assert.equal(due.send.length, 1);
+  assert.equal(due.patch.snoozeUntil, null);
+  // odložení před 22:00 posune i první připomínku
+  assert.equal(decideNotifications({ now: at('22:00'), day: { mood: 4 }, meta: { snoozeUntil: at('22:40') } }).send.length, 0);
+});

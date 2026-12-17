@@ -17,6 +17,28 @@ function numInput(field, value) {
   return textInput(field, value, 'type="text" inputmode="numeric" autocomplete="off"');
 }
 
+// Cviky z TrainHeroicu: v draftu jako text „8×80, 8×80“, ukládají se strukturovaně
+function exercisesHtml(r) {
+  const a = r.draft;
+  if (!a.exText) a.exText = (a.exercises || []).map(e => ({ name: e.name, sets: setsToText(e.sets) }));
+  return `<div class="stack-12">
+    <span class="t-muted">Cviky</span>
+    ${a.exText.map((e, i) => `<div class="stack-8 exercise">
+      <div class="row-between">
+        <input class="input" data-ex="${i}" data-exf="name" value="${esc(e.name)}" placeholder="Cvik" aria-label="Název cviku ${i + 1}">
+        <button type="button" class="btn btn-link" data-act="exRemove" data-i="${i}" aria-label="Odebrat cvik ${i + 1}">Odebrat</button>
+      </div>
+      <input class="input t-mono" data-ex="${i}" data-exf="sets" value="${esc(e.sets)}" placeholder="8×80, 8×80, 6×85" aria-label="Série cviku ${i + 1}, opakování×kg">
+    </div>`).join('')}
+    ${r.aiLoading ? '<p class="t-muted" role="status">Čtu screenshot…</p>' : ''}
+    ${r.aiError ? `<p class="t-danger">${esc(r.aiError)}</p>` : ''}
+    <div class="grid-2">
+      ${cloudReady() ? `<label class="btn btn-sec file-btn">Screenshot<input type="file" accept="image/*" class="file-input" data-upload="trainheroic"></label>` : ''}
+      <button type="button" class="btn btn-sec" data-act="exAdd">+ cvik</button>
+    </div>
+  </div>`;
+}
+
 VIEWS.activity = {
   title: r => r.draft.id ? 'Upravit aktivitu' : 'Nová aktivita',
   render(r) {
@@ -27,7 +49,7 @@ VIEWS.activity = {
 
     let fields = '';
     if (t === 'football_training') fields = intensity + note;
-    if (t === 'gym') fields = intensity + '<p class="t-muted">Cviky ze screenshotu z TrainHeroicu přibudou s AI.</p>';
+    if (t === 'gym') fields = intensity + exercisesHtml(r);
     if (t === 'other') fields = fieldHtml('af_name', 'Název', textInput('name', a.name)) + intensity + note;
     if (t === 'football_match') {
       fields = `
@@ -64,6 +86,26 @@ VIEWS.activity = {
     </div>`;
   },
   bind(r) {
+    viewRoot.querySelectorAll('[data-ex]').forEach(el => {
+      el.addEventListener('input', () => { r.draft.exText[Number(el.dataset.ex)][el.dataset.exf] = el.value; });
+    });
+    const up = viewRoot.querySelector('[data-upload="trainheroic"]');
+    if (up) up.addEventListener('change', async () => {
+      const file = up.files[0];
+      if (!file) return;
+      r.aiLoading = true;
+      r.aiError = '';
+      render();
+      try {
+        const res = await readScreenshot('trainheroic', file);
+        // další screenshot cviky přidá (dlouhý trénink na víc obrazovek)
+        r.draft.exText = [...r.draft.exText.filter(e => e.name || e.sets), ...res.exercises.map(e => ({ name: e.name, sets: setsToText(e.sets) }))];
+      } catch (err) {
+        r.aiError = callErrorText(err);
+      }
+      r.aiLoading = false;
+      if (currentRoute() === r) render();
+    });
     viewRoot.querySelectorAll('[data-field]').forEach(el => {
       el.addEventListener('input', () => {
         r.draft[el.dataset.field] = el.value;
@@ -85,6 +127,9 @@ ACTIONS.afSet = d => {
   r.draft[d.k] = d.k === 'type' || d.k === 'competition' || d.k === 'venue' ? d.v : Number(d.v);
   render();
 };
+
+ACTIONS.exAdd = () => { currentRoute().draft.exText.push({ name: '', sets: '' }); render(); };
+ACTIONS.exRemove = d => { currentRoute().draft.exText.splice(Number(d.i), 1); render(); };
 
 ACTIONS.afClean = () => {
   const r = currentRoute();
@@ -112,6 +157,11 @@ ACTIONS.afSave = () => {
   if (a.type !== 'football_match') rec.intensity = a.intensity || null;
   if (a.type !== 'gym') rec.note = (a.note || '').trim();
   if (a.type === 'other') rec.name = (a.name || '').trim();
+  if (a.type === 'gym') {
+    rec.exercises = (a.exText || (a.exercises || []).map(e => ({ name: e.name, sets: setsToText(e.sets) })))
+      .filter(e => (e.name || '').trim() || (e.sets || '').trim())
+      .map(e => ({ name: (e.name || '').trim(), sets: textToSets(e.sets) }));
+  }
   if (a.type === 'football_match') {
     Object.assign(rec, {
       competition: a.competition || null,

@@ -1,0 +1,75 @@
+# Fáze 2 – co nastavit ručně
+
+Kód je v repu (`functions/` = Cloud Functions, frontend volá funkce v regionu `europe-west1`).
+Klíče nikdy neposílej do chatu ani do repa, jen do Firebase secrets.
+
+## A. Firebase Blaze a rozpočet
+
+1. [Firebase konzole](https://console.firebase.google.com) → projekt **kavovy-denik-b303c** → vlevo dole tarif Spark → **Upgrade** → Blaze → vybrat nebo založit fakturační účet (karta).
+2. [Google Cloud Billing](https://console.cloud.google.com/billing) → **Budgets & alerts** → Create budget:
+   projekt kavovy-denik-b303c, částka **1 USD**, upozornění na 50 %, 90 % a 100 %.
+   Rozpočet jen upozorní e-mailem, útratu sám nezastaví.
+
+Při tomhle objemu by se mělo všechno vejít do bezplatných limitů (asi 3 000 spuštění funkcí měsíčně, 1 naplánovaná úloha).
+
+## B. Claude API
+
+3. [Claude Console](https://platform.claude.com) → Billing → dobít kredit (minimum je pár dolarů).
+4. Settings → **Limits** → měsíční limit útraty **5 USD**.
+5. **API Keys** → Create Key, název `tracker`. Klíč se ukáže jen jednou, nech si ho otevřený do kroku 9.
+
+Odhad: Haiku 5.5 stojí 0,10 USD za milion vstupních tokenů, jeden screenshot má zhruba 1–2 tisíce tokenů, takže měsíc čtení screenshotů vyjde na jednotky centů.
+
+## C. Nasazení funkcí (jednou z počítače)
+
+6. Nainstaluj [Node.js 22 LTS](https://nodejs.org), pak v terminálu:
+   ```bash
+   npm install -g firebase-tools
+   firebase login
+   git clone https://github.com/venatrojan/tracker
+   cd tracker/functions
+   npm install
+   ```
+7. Klíče pro notifikace (vypíše veřejný a soukromý klíč):
+   ```bash
+   npx web-push generate-vapid-keys
+   ```
+8. Najdi své UID: Firebase konzole → **Authentication** → **Users** → řádek s tvým e-mailem → sloupec User UID.
+9. Ulož tajné klíče (každý příkaz se zeptá na hodnotu, vlož ji tam):
+   ```bash
+   cd ..
+   firebase functions:secrets:set ANTHROPIC_API_KEY
+   firebase functions:secrets:set VAPID_PRIVATE_KEY
+   ```
+10. Nasaď funkce:
+    ```bash
+    firebase deploy --only functions:tracker
+    ```
+    Zeptá se na **OWNER_UID** (z kroku 8) a **VAPID_PUBLIC_KEY** (veřejný klíč z kroku 7).
+    Uloží je do `functions/.env.kavovy-denik-b303c`, ten je v `.gitignore`.
+    Při prvním nasazení nabídne zapnutí Google Cloud API (Cloud Functions, Cloud Build, Artifact Registry,
+    Cloud Scheduler, Secret Manager…), potvrď. Na otázku o čištění starých obrazů kontejnerů odpověz ano (1 den).
+    Nasazuje se jen codebase `tracker`, Firestore pravidla se nemění.
+
+## D. Na iPhonu
+
+11. Otevři Tracker z plochy (sám se načte v nové verzi).
+12. Nastavení → **Zapnout notifikace** → Povolit → **Zkušební**. Do pár sekund má přijít notifikace.
+13. V check-inu zkus nahrát screenshot času u obrazovky (Nastavení iPhonu → Čas u obrazovky → Zobrazit veškerou aktivitu).
+
+Notifikace: ráno v nastavený čas (výchozí 9:00), jen když ještě není vyplněný pocit; večer (výchozí 22:00),
+jen když není uložený check-in. V check-inu jde dát „Připomenout za hodinu“.
+
+## E. Whoop (až bude náramek)
+
+14. [Whoop Developer Dashboard](https://developer-dashboard.whoop.com) → přihlásit se Whoop účtem → Create Team → **Create App**:
+    - Name: `Tracker`
+    - Scopes: `read:recovery`, `read:cycles`, `read:sleep`, `read:workout`, `offline`
+    - Redirect URL: `https://europe-west1-kavovy-denik-b303c.cloudfunctions.net/whoopCallback`
+    - Privacy policy: `https://venatrojan.github.io/tracker/`
+    - Webhook URL zatím nech prázdné, doplníme s napojením.
+15. Client ID a Client Secret ulož stejně jako v kroku 9 (až napojení postavíme):
+    ```bash
+    firebase functions:secrets:set WHOOP_CLIENT_ID
+    firebase functions:secrets:set WHOOP_CLIENT_SECRET
+    ```

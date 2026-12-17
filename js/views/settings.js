@@ -29,6 +29,22 @@ function accountHtml() {
     </form>`;
 }
 
+function pushHtml() {
+  if (!sync.user) return '<p class="t-muted">Notifikace fungují po přihlášení.</p>';
+  if (/iPhone|iPad/.test(navigator.userAgent) && !isStandalone()) {
+    return '<p class="t-muted">Na iPhonu fungují jen v appce přidané na plochu (Sdílet → Přidat na plochu).</p>';
+  }
+  if (!pushSupported()) return '<p class="t-muted">Tenhle prohlížeč notifikace neumí.</p>';
+  if (pushEnabledHere()) {
+    return `<p class="t-muted">Zapnuto na tomhle zařízení. Ráno přijde jen bez vyplněného pocitu, večer jen bez check-inu.</p>
+      <div class="grid-2">
+        <button type="button" class="btn btn-sec" data-act="pushTest"${ui.pushBusy ? ' disabled' : ''}>Zkušební</button>
+        <button type="button" class="btn btn-sec" data-act="pushOff"${ui.pushBusy ? ' disabled' : ''}>Vypnout</button>
+      </div>`;
+  }
+  return `<button type="button" class="btn btn-sec btn-full" data-act="pushOn"${ui.pushBusy ? ' disabled' : ''}>Zapnout notifikace</button>`;
+}
+
 VIEWS.settings = {
   title: 'Nastavení',
   render() {
@@ -43,6 +59,15 @@ VIEWS.settings = {
         <h2 class="t-title">Cíle a limity</h2>
         ${GOAL_FIELDS.map(([k, label, dec]) => fieldHtml('goal_' + k, label,
           `<input id="goal_${k}" class="input t-mono" type="text" inputmode="${dec ? 'decimal' : 'numeric'}" data-goal="${k}" data-dec="${dec}" value="${esc(fmtNum(g[k], dec))}">`)).join('')}
+      </section>
+
+      <section class="card stack-12">
+        <h2 class="t-title">Notifikace</h2>
+        ${pushHtml()}
+        <div class="grid-2">
+          ${fieldHtml('notify_morning', 'Ráno', `<input id="notify_morning" class="input" type="time" data-notify="morning" value="${esc(store.settings.notify.morning)}">`)}
+          ${fieldHtml('notify_evening', 'Večer', `<input id="notify_evening" class="input" type="time" data-notify="evening" value="${esc(store.settings.notify.evening)}">`)}
+        </div>
       </section>
 
       <section class="card stack-12">
@@ -74,6 +99,14 @@ VIEWS.settings = {
         }
         updateSettings(s => { s.goals[k] = v; });
         el.value = fmtNum(v, Number(el.dataset.dec));
+        toast('Uloženo');
+      });
+    });
+
+    viewRoot.querySelectorAll('[data-notify]').forEach(el => {
+      el.addEventListener('change', () => {
+        if (!/^\d{2}:\d{2}$/.test(el.value)) return;
+        updateSettings(s => { s.notify[el.dataset.notify] = el.value; });
         toast('Uloženo');
       });
     });
@@ -123,3 +156,22 @@ ACTIONS.resetPass = async () => {
     toast(formatFbError(ex));
   }
 };
+
+async function pushAction(fn, okMsg) {
+  ui.pushBusy = true;
+  render();
+  try {
+    const msg = await fn();
+    toast(msg || okMsg);
+  } catch (err) {
+    toast(err && err.code ? callErrorText(err) : (err && err.message) || 'Nepovedlo se.');
+  }
+  ui.pushBusy = false;
+  if (currentRoute().view === 'settings') render();
+}
+ACTIONS.pushOn = () => pushAction(enablePush, 'Notifikace zapnuté');
+ACTIONS.pushOff = () => pushAction(disablePush, 'Notifikace vypnuté');
+ACTIONS.pushTest = () => pushAction(async () => {
+  const r = await callFn('sendTestPush');
+  return r.sent ? 'Odesláno, za chvíli dorazí' : 'Žádné zařízení k odeslání';
+});

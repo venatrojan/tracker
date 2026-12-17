@@ -7,7 +7,20 @@ document.querySelectorAll('.nav-btn').forEach(b => b.addEventListener('click', (
 
 loadLocal();
 history.replaceState({ depth: 0 }, '');
+
+// Otevřeno z notifikace: ?go=checkin / ?go=today
+function openFromNotification(go) {
+  if (!go || !VIEWS[go] || ui.stack.length > 1) return;
+  ui.date = todayKey();
+  ui.ci = null;
+  if (ui.stack[0].view === go) render(); else switchRoot(go);
+}
+const startGo = new URLSearchParams(window.location.search).get('go');
+if (startGo === 'checkin' || startGo === 'today') ui.stack = [{ view: startGo }];
 render();
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.addEventListener('message', e => openFromNotification(e.data && e.data.go));
+}
 
 // ---- Manifest pro přidání na plochu ----
 (function setupManifest() {

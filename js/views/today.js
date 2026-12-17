@@ -2,12 +2,18 @@
 
 // ==================== Obrazovka Dnešek ====================
 
+function socialItem(d, g) {
+  const st = d.screenTime;
+  const has = st && st.socialMin !== null && st.socialMin !== undefined;
+  return { k: 'social', label: 'Sociální sítě', sub: 'pod ' + fmtNum(g.socialMin) + ' min', auto: has ? st.socialMin + ' min' : 'ze screenshotu', done: has ? st.socialMin <= g.socialMin : null };
+}
+
 function checklistItems(key) {
   const d = getDay(key);
   const g = store.settings.goals;
   const items = [
     { k: 'steps', label: 'Kroky', sub: fmtNum(g.steps) + ' kroků', auto: 'z Whoopu', done: null },
-    { k: 'social', label: 'Sociální sítě', sub: 'pod ' + fmtNum(g.socialMin) + ' min', auto: 'ze screenshotu', done: null },
+    socialItem(d, g),
     { k: 'sleep', label: 'Spánek', sub: 'aspoň ' + fmtNum(g.sleepH, 1) + ' h', auto: 'z Whoopu', done: null },
     { k: 'suppMorning', label: 'Ranní suplementy', toggle: true, done: !!d.suppMorning },
     { k: 'suppEvening', label: 'Večerní suplementy', toggle: true, done: !!d.suppEvening }

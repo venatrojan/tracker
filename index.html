@@ -21,8 +21,9 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-functions-compat.js"></script>
 
-  <link rel="stylesheet" href="css/styles.css?v=2026-12-17.1">
+  <link rel="stylesheet" href="css/styles.css?v=2026-12-17.2">
 </head>
 <body>
   <header class="app-header">
@@ -58,8 +59,8 @@
 
   <script>
     // Verze appky: při každé změně zvýšit tady, u CSS výše i ve version.json (viz CLAUDE.md)
-    window.APP_VERSION = '2026-12-17.1';
-    ['js/util.js', 'js/store.js', 'js/app.js', 'js/views/today.js', 'js/views/checkin.js', 'js/views/activity.js', 'js/views/settings.js', 'js/main.js'].forEach(src => {
+    window.APP_VERSION = '2026-12-17.2';
+    ['js/util.js', 'js/store.js', 'js/cloud.js', 'js/app.js', 'js/views/today.js', 'js/views/checkin.js', 'js/views/activity.js', 'js/views/settings.js', 'js/main.js'].forEach(src => {
       const el = document.createElement('script');
       el.src = src + '?v=' + window.APP_VERSION;
       el.async = false;
