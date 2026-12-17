@@ -92,7 +92,7 @@ jen když není uložený check-in. V check-inu jde dát „Připomenout za hodi
   ```bash
   cd tracker && git pull && firebase deploy --only functions:tracker
   ```
-- [ ] Přehledy → Rozpis zápasů: vyplnit svůj tým a nahrát screenshoty rozpisu (is.fotbal nebo Flashscore, příprava).
+- [x] Přehledy → Rozpis zápasů: vyplnit svůj tým a nahrát screenshoty rozpisu (is.fotbal nebo Flashscore, příprava).
 
 ## E. Whoop (až bude náramek)
 
