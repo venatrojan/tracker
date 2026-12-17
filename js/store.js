@@ -180,7 +180,7 @@ function setTag(key, tag, value) {
 }
 
 // ---- Whoop ----
-// Data ke dni: { recovery, hrv, rhr, sleepMin, sleepPerf, sleepEff, strain, steps, workouts[] }, null = nic
+// Data ke dni: { recovery, hrv, rhr, sleepMin, sleepPerf, sleepEff, sleepStart, sleepEnd, sleepNeedMin, strain, steps, workouts[] }, null = nic
 function whoopFor(key) {
   return store.whoop[key] || null;
 }

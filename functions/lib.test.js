@@ -78,6 +78,7 @@ const sample = {
   sleeps: [
     { id: SLEEP_ID, start: '2026-12-16T22:40:00.000Z', end: '2026-12-17T06:10:00.000Z', nap: false, score_state: 'SCORED',
       score: { sleep_performance_percentage: 88, sleep_efficiency_percentage: 91.4,
+        sleep_needed: { baseline_milli: 27000000, need_from_sleep_debt_milli: 1800000, need_from_recent_strain_milli: 600000, need_from_recent_nap_milli: -1800000 },
         stage_summary: { total_in_bed_time_milli: 27000000, total_awake_time_milli: 1800000, total_no_data_time_milli: 0,
           total_light_sleep_time_milli: 12600000, total_slow_wave_sleep_time_milli: 5400000, total_rem_sleep_time_milli: 6300000 } } },
     { id: 'nap', start: '2026-12-17T13:00:00.000Z', end: '2026-12-17T13:30:00.000Z', nap: true, score_state: 'SCORED',
@@ -104,6 +105,9 @@ test('Whoop: data ke dni', () => {
   assert.equal(d.sleepMin, 405); // 3,5 + 1,5 + 1,75 h, bez zdřímnutí
   assert.equal(d.sleepPerf, 88);
   assert.equal(d.sleepEff, 91);
+  assert.equal(d.sleepStart, '2026-12-16T22:40:00.000Z');
+  assert.equal(d.sleepEnd, '2026-12-17T06:10:00.000Z');
+  assert.equal(d.sleepNeedMin, 460); // 7,5 h + 30 + 10 − 30 min
   assert.equal(d.strain, 12.3);
   assert.equal(d.steps, 11234);
   assert.deepEqual(d.workouts.map(w => [w.id, w.min, w.strain]), [['w1', 12, null], ['w2', 100, 14.2], ['late', 30, 5]]); // 1:30 ještě patří ke 17.

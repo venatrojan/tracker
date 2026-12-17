@@ -66,7 +66,7 @@ Platí, dokud je Václav nezmění. Při změně uprav i tenhle seznam.
 - Štítky místo (Praha, Liberec, cesta), partner a zkouškové se přenášejí do dalších dnů, dokud se nezmění.
 - Spodní lišta Dnešek | Úkoly | Check-in, Nastavení je podobrazovka z ikonky vpravo nahoře na Dnešku.
 - Pocit 1–10 (`moodScale: 10`, starší 1–5 přepočítá `migrateMood`). Notifikace otevírá `?go=mood`.
-- Whoop: data zapisují jen funkce do `tracker/{uid}/whoop/{datum}` (`recovery, hrv, rhr, sleepMin, sleepPerf, sleepEff, strain, steps,
+- Whoop: data zapisují jen funkce do `tracker/{uid}/whoop/{datum}` (`recovery, hrv, rhr, sleepMin, sleepPerf, sleepEff, sleepStart, sleepEnd, sleepNeedMin, strain, steps,
   workouts[]`), appka je čte přes `whoopFor(datum)`. Spánek a recovery patří ke dni probuzení, strain a kroky k cyklu
   (začátek + 12 h), tréninky ke dni začátku. Tokeny v `trackerSecrets/{uid}` (žádné pravidlo, čtou jen funkce), stav v `meta/whoop`.
 - Check-in se ptá na tréninky z Whoopu delší než `activityMin`, kratší uloží jako „jiné“. Smazaná aktivita z Whoopu

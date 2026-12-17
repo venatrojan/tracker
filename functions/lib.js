@@ -95,11 +95,11 @@ export function cycleDayKey(cycle) {
   return keyAt(Date.parse(cycle.start) + 12 * H);
 }
 
-// Stažená data z API v2 → { 'RRRR-MM-DD': { recovery, hrv, rhr, sleepMin, sleepPerf, sleepEff, strain, steps, workouts } }
+// Stažená data z API v2 → { 'RRRR-MM-DD': { recovery, hrv, rhr, sleepMin, sleepPerf, sleepEff, sleepStart, sleepEnd, sleepNeedMin, strain, steps, workouts } }
 // Spánek a recovery patří ke dni probuzení, strain a kroky k cyklu toho dne, tréninky ke dni začátku (den od 4:00).
 export function whoopDays({ cycles = [], recoveries = [], sleeps = [], workouts = [] }) {
   const days = {};
-  const day = key => (days[key] ||= { recovery: null, hrv: null, rhr: null, sleepMin: null, sleepPerf: null, sleepEff: null, strain: null, steps: null, workouts: [] });
+  const day = key => (days[key] ||= { recovery: null, hrv: null, rhr: null, sleepMin: null, sleepPerf: null, sleepEff: null, sleepStart: null, sleepEnd: null, sleepNeedMin: null, strain: null, steps: null, workouts: [] });
   const cycleKey = {};
 
   cycles.forEach(c => {
@@ -119,6 +119,13 @@ export function whoopDays({ cycles = [], recoveries = [], sleeps = [], workouts 
     d.sleepMin = min;
     d.sleepPerf = s.score.sleep_performance_percentage ?? null;
     d.sleepEff = s.score.sleep_efficiency_percentage != null ? Math.round(s.score.sleep_efficiency_percentage) : null;
+    // čas usnutí a probuzení (ISO, UTC) kvůli konzistenci usínání
+    d.sleepStart = s.start;
+    d.sleepEnd = s.end;
+    // potřeba spánku podle Whoopu: základ + spánkový dluh + strain − zdřímnutí (kvůli „kdy jít spát“)
+    const need = s.score.sleep_needed;
+    d.sleepNeedMin = need ? minutes((need.baseline_milli || 0) + (need.need_from_sleep_debt_milli || 0) +
+      (need.need_from_recent_strain_milli || 0) + (need.need_from_recent_nap_milli || 0)) : null;
   });
 
   recoveries.filter(r => r.score_state === 'SCORED' && r.score && cycleKey[r.cycle_id]).forEach(r => {

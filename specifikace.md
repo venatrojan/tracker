@@ -166,7 +166,7 @@ Firestore, jeden uživatel. Klíčem denního záznamu je datum `YYYY-MM-DD`.
 | `days/{datum}` | ranní pocit 1–10 (`moodScale: 10`), suplementy ráno/večer, kofein (počet, poslední čas), alkohol, štítky, screen time (sociální sítě, celkem, všechna vytažená čísla, bez obrázku), kofein jinde (časy) |
 | `activities/{id}` | datum, odkaz na Whoop workout (nebo ruční), typ, náročnost 1–10, poznámka; u zápasu soutěž, soupeř, doma/venku, výsledek, minuty, inkasované góly, hodnocení, pocit; u posilovny délka, celkem kg a cviky ze screenshotů (série i na čas, rozcvička jako jeden řádek) |
 | `tasks/{id}` | název, termín (datum), hotovo, kdy odškrtnuto |
-| `whoop/{datum}` | stažená data (zapisují jen Cloud Functions): recovery, HRV, klidový tep, spánek (min, výkon, efektivita), strain, kroky, tréninky (čas, délka, sport, strain, tep) |
+| `whoop/{datum}` | stažená data (zapisují jen Cloud Functions): recovery, HRV, klidový tep, spánek (min, výkon, efektivita, čas usnutí a probuzení, potřeba spánku), strain, kroky, tréninky (čas, délka, sport, strain, tep) |
 | `weeks/{rok-týden}` | posilovna (počet), 1–3 vlastní cíle se stavem splněno / částečně / ne, AI shrnutí |
 | `settings` | cíle a limity, seznam štítků, čas notifikací |
 
