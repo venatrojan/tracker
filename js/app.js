@@ -1,0 +1,158 @@
+'use strict';
+
+// ==================== Navigace, vykreslování, akce ====================
+
+const ui = {
+  date: todayKey(),      // vybraný den (dnes, nebo až 2 dny zpět)
+  stack: [{ view: 'today' }],
+  ci: null,              // stav check-inu (kroky), viz checkin.js
+  pendingRender: false
+};
+
+// Obrazovky: title, render(route) -> HTML, bind(route) volitelně
+const VIEWS = {};
+
+// Akce z data-act atributů: ACTIONS[jméno](dataset, element)
+const ACTIONS = {};
+
+const viewRoot = document.getElementById('viewRoot');
+
+function currentRoute() { return ui.stack[ui.stack.length - 1]; }
+
+function render(dir) {
+  const r = currentRoute();
+  const v = VIEWS[r.view];
+  viewRoot.innerHTML = v.render(r);
+  document.getElementById('headerTitle').textContent = typeof v.title === 'function' ? v.title(r) : v.title;
+  document.getElementById('backBtn').classList.toggle('hidden', ui.stack.length === 1);
+  document.getElementById('bottomNav').classList.toggle('hidden', ui.stack.length > 1);
+  document.getElementById('appMain').classList.toggle('no-nav', ui.stack.length > 1);
+  document.querySelectorAll('.nav-btn').forEach(b => {
+    const active = b.dataset.root === ui.stack[0].view;
+    b.classList.toggle('active', active);
+    if (active) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  });
+  if (v.bind) v.bind(r);
+  ui.pendingRender = false;
+  if (dir) animateView(dir);
+}
+
+// Přechod obrazovek: jen transform/opacity, ease-out, pod 300 ms
+function animateView(dir) {
+  if (!viewRoot.animate) return;
+  const rm = reducedMotion();
+  const from = rm || dir === 'fade' ? { opacity: 0 } : { opacity: 0, transform: `translateX(${dir === 'push' ? 24 : -24}px)` };
+  const to = rm || dir === 'fade' ? { opacity: 1 } : { opacity: 1, transform: 'translateX(0)' };
+  viewRoot.animate([from, to], { duration: dir === 'fade' ? 150 : 220, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
+}
+
+function switchRoot(view) {
+  if (ui.stack.length > 1) {
+    // vrátit historii prohlížeče na kořen, ať zpět gesto nevede do formuláře
+    const depth = ui.stack.length - 1;
+    ui.stack = [{ view }];
+    history.go(-depth);
+  } else {
+    if (ui.stack[0].view === view) return;
+    ui.stack = [{ view }];
+  }
+  window.scrollTo(0, 0);
+  render('fade');
+}
+
+function pushRoute(view, params) {
+  ui.stack.push({ view, ...(params || {}) });
+  history.pushState({ depth: ui.stack.length - 1 }, '');
+  window.scrollTo(0, 0);
+  render('push');
+}
+
+function goBack() {
+  if (ui.stack.length > 1) history.back();
+}
+
+window.addEventListener('popstate', () => {
+  if (ui.stack.length > 1) {
+    ui.stack.pop();
+    window.scrollTo(0, 0);
+    render('pop');
+  }
+});
+
+// Změna dat z cloudu: překreslit, ale ne pod rukama při psaní
+function notifyChange(reason) {
+  const el = document.activeElement;
+  const typing = el && viewRoot.contains(el) && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA');
+  if (typing || currentRoute().view === 'activity') {
+    ui.pendingRender = currentRoute().view !== 'activity';
+    return;
+  }
+  if (reason === 'sync' && currentRoute().view !== 'settings') return;
+  render();
+}
+
+viewRoot.addEventListener('focusout', () => {
+  setTimeout(() => {
+    const el = document.activeElement;
+    const typing = el && viewRoot.contains(el) && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA');
+    if (ui.pendingRender && !typing) render();
+  }, 0);
+});
+
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]');
+  if (!el || !ACTIONS[el.dataset.act]) return;
+  e.preventDefault();
+  ACTIONS[el.dataset.act](el.dataset, el);
+});
+
+// Společné akce
+ACTIONS.date = d => { ui.date = d.v; ui.ci = null; render(); };
+
+// ---- Toast ----
+let toastTimer = null;
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+// ---- Sdílené kousky HTML ----
+
+// Přepínač dne: předevčírem / včera / dnes (doplnit jde 2 dny zpětně)
+function dateSegHtml() {
+  const t = todayKey();
+  const opts = [[addDays(t, -2), 'Předevčírem'], [addDays(t, -1), 'Včera'], [t, 'Dnes']];
+  return segHtml('date', null, opts, ui.date);
+}
+
+// Segmentový přepínač; act = akce, key = data-k, opts = [[hodnota, popisek]]
+function segHtml(act, key, opts, value) {
+  return `<div class="seg" role="radiogroup" style="--n:${opts.length}">
+    ${opts.map(([v, label]) => `<button type="button" class="seg-btn${v === value ? ' active' : ''}" role="radio" aria-checked="${v === value}" data-act="${act}" ${key ? `data-k="${key}"` : ''} data-v="${esc(v)}">${esc(label)}</button>`).join('')}
+  </div>`;
+}
+
+// Řada tlačítek se škálou (1–5 nebo 1–10)
+function scaleHtml(act, key, max, value) {
+  let out = `<div class="scale scale-${max}">`;
+  for (let n = 1; n <= max; n++) {
+    out += `<button type="button" class="scale-btn${value === n ? ' selected' : ''}" aria-pressed="${value === n}" data-act="${act}" data-k="${key}" data-v="${n}">${n}</button>`;
+  }
+  return out + '</div>';
+}
+
+function chipHtml(act, key, label, selected, extra) {
+  return `<button type="button" class="chip${selected ? ' selected' : ''}" aria-pressed="${!!selected}" data-act="${act}" data-k="${esc(key)}" ${extra || ''}>${esc(label)}</button>`;
+}
+
+function dayWord(key) {
+  const t = todayKey();
+  if (key === t) return 'dnes';
+  if (key === addDays(t, -1)) return 'včera';
+  return 'předevčírem';
+}
+
+const CHECK_ICON = '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>';

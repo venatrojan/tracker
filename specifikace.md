@@ -164,9 +164,9 @@ K 1. 1. musí běžet všechno, co sbírá data. Přehledy mohou přijít v ledn
 **Fáze 1 – základ (do Vánoc)**
 
 - [ ] Repozitář, Firebase projekt, přihlášení, PWA na ploše iPhonu
-- [ ] Obrazovka Dnešek: checklist, ranní pocit, hlavní věc dne
-- [ ] Večerní check-in bez Whoopu: ruční aktivity, suplementy, kofein, alkohol, štítky s přenášením
-- [ ] Nastavení cílů a štítků
+- [x] Obrazovka Dnešek: checklist, ranní pocit, hlavní věc dne
+- [x] Večerní check-in bez Whoopu: ruční aktivity, suplementy, kofein, alkohol, štítky s přenášením
+- [x] Nastavení cílů a štítků
 
 **Fáze 2 – Whoop a AI (Vánoce až 31. 12.)**
 

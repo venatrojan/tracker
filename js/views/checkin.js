@@ -1,0 +1,308 @@
+'use strict';
+
+// ==================== Večerní check-in ====================
+// Vypadá jako chat, ovládá se tlačítky. Každá odpověď se ukládá hned,
+// „Uložit check-in“ jen označí den jako hotový a zapíše přenesené štítky.
+
+const ACTIVITY_TYPES = {
+  football_training: 'Fotbal – trénink',
+  football_match: 'Fotbal – zápas',
+  gym: 'Posilovna',
+  other: 'Jiné'
+};
+
+const ALCOHOL_TYPES = [['beer', 'Pivo'], ['wine', 'Víno'], ['spirits', 'Panák'], ['other', 'Jiné']];
+const PLACES = [['praha', 'Praha'], ['liberec', 'Liberec'], ['travel', 'Na cestách']];
+const PARTNERS = [['sam', 'Sám'], ['pritelkyne', 'S přítelkyní']];
+const BOOL_TAGS = [['exam', 'Zkouškové / stres'], ['lateMeal', 'Pozdní jídlo'], ['shift', 'Směna v Prisme'], ['phoneInBed', 'Telefon v posteli']];
+const REGEN = [['sauna', 'Sauna'], ['normatec', 'Normatec'], ['redLight', 'Červené světlo']];
+
+function ciEnsure() {
+  if (ui.ci && ui.ci.date === ui.date) return ui.ci;
+  const d = getDay(ui.date);
+  const steps = ['activities'];
+  if (d.checkinDone || !d.suppMorning || !d.suppEvening) steps.push('supps');
+  steps.push('caffeine', 'alcohol', 'tags');
+  if ((d.mainThing || '').trim()) steps.push('main');
+  ui.ci = { date: ui.date, steps, step: d.checkinDone ? steps.length : 0, edit: null, addingCaffeine: false, animate: null };
+  return ui.ci;
+}
+
+function activityLabel(a) {
+  if (a.type === 'other' && (a.name || '').trim()) return a.name.trim();
+  return ACTIVITY_TYPES[a.type] || 'Aktivita';
+}
+
+function activityMeta(a) {
+  const parts = [];
+  if (a.start) parts.push(a.end ? a.start + '–' + a.end : 'od ' + a.start);
+  if (a.type === 'football_match') {
+    if (a.opponent) parts.push(a.opponent);
+    if (a.scoreUs !== null && a.scoreUs !== undefined && a.scoreThem !== null && a.scoreThem !== undefined) parts.push(a.scoreUs + ':' + a.scoreThem);
+  }
+  if (a.intensity) parts.push('náročnost ' + a.intensity);
+  return parts.join('  ');
+}
+
+function alcoholSummary(alc) {
+  const parts = ALCOHOL_TYPES.filter(([k]) => (alc || {})[k] > 0).map(([k, l]) => l + ' ' + alc[k]);
+  return parts.length ? parts.join(', ') : 'Nic';
+}
+
+// Definice kroků: otázka, shrnutí odpovědi, ovládání
+const CI_STEPS = {
+  activities: {
+    q: () => `Měl jsi ${dayWord(ui.date)} nějakou aktivitu?`,
+    summary: () => {
+      const acts = activitiesFor(ui.date);
+      return acts.length ? acts.map(activityLabel).join(', ') : 'Žádná';
+    },
+    controls: () => {
+      const acts = activitiesFor(ui.date);
+      return `${acts.length ? `<div class="stack-8">${acts.map(a => `
+        <button type="button" class="list-row" data-act="editActivity" data-id="${esc(a.id)}">
+          <span class="t-bold">${esc(activityLabel(a))}</span>
+          <span class="t-muted">${esc(activityMeta(a))}</span>
+        </button>`).join('')}</div>` : ''}
+        <div class="grid-2">
+          <button type="button" class="btn btn-sec" data-act="addActivity">+ aktivita</button>
+          <button type="button" class="btn btn-sec" data-act="ciNext">${acts.length ? 'Dál' : 'Žádná'}</button>
+        </div>`;
+    }
+  },
+  supps: {
+    q: () => 'Vzal jsi suplementy?',
+    summary: () => {
+      const d = getDay(ui.date);
+      return 'Ranní ' + (d.suppMorning ? 'ano' : 'ne') + ', večerní ' + (d.suppEvening ? 'ano' : 'ne');
+    },
+    controls: () => {
+      const d = getDay(ui.date);
+      return `<div class="chips">
+          ${chipHtml('toggleCi', 'suppMorning', 'Ranní', d.suppMorning)}
+          ${chipHtml('toggleCi', 'suppEvening', 'Večerní', d.suppEvening)}
+        </div>
+        <button type="button" class="btn btn-sec btn-full" data-act="ciNext">Dál</button>`;
+    }
+  },
+  caffeine: {
+    q: () => 'Kofein',
+    summary: () => {
+      const cs = coffeeStats(ui.date);
+      const extra = getDay(ui.date).caffeineExtra || [];
+      const parts = [];
+      if (cs) parts.push(cs.count + ' ' + plural(cs.count, 'káva', 'kávy', 'káv') + ' z deníku');
+      if (extra.length) parts.push(extra.length + ' jinde');
+      const last = [cs && cs.last, ...extra].filter(Boolean).sort().pop();
+      if (last) parts.push('poslední ' + last);
+      return parts.length ? parts.join(', ') : 'Nic';
+    },
+    controls: () => {
+      const cs = coffeeStats(ui.date);
+      const extra = getDay(ui.date).caffeineExtra || [];
+      const diary = cs === null
+        ? (sync.user ? 'Kávový deník se načítá.' : 'Kávový deník je dostupný po přihlášení v Nastavení.')
+        : cs.count ? `Z Kávového deníku: ${cs.count} ${plural(cs.count, 'káva', 'kávy', 'káv')}, poslední ${cs.last}.`
+        : `V Kávovém deníku ${dayWord(ui.date)} žádná káva.`;
+      return `<p class="t-muted">${esc(diary)}</p>
+        ${extra.length ? `<div class="chips">${extra.map((t, i) => `<button type="button" class="chip" data-act="removeCaffeine" data-i="${i}" aria-label="Odebrat kofein ${esc(t)}">${esc(t)} ×</button>`).join('')}</div>` : ''}
+        ${ui.ci.addingCaffeine ? `<div class="grid-2">
+            <input id="caffeineTime" class="input t-mono" type="time" value="${nowHm()}" aria-label="Čas kofeinu">
+            <button type="button" class="btn btn-sec" data-act="addCaffeine">Přidat</button>
+          </div>` : ''}
+        <div class="grid-2">
+          <button type="button" class="btn btn-sec" data-act="showCaffeine"${ui.ci.addingCaffeine ? ' disabled' : ''}>+ kofein jinde</button>
+          <button type="button" class="btn btn-sec" data-act="ciNext">Dál</button>
+        </div>`;
+    }
+  },
+  alcohol: {
+    q: () => 'Alkohol?',
+    summary: () => alcoholSummary(getDay(ui.date).alcohol),
+    controls: () => {
+      const alc = getDay(ui.date).alcohol || {};
+      return `<div class="stack-8">${ALCOHOL_TYPES.map(([k, l]) => `
+        <div class="stepper-row">
+          <span class="t-bold">${l}</span>
+          <div class="stepper">
+            <button type="button" class="btn-step" data-act="alc" data-k="${k}" data-v="-1" aria-label="${l} méně"${(alc[k] || 0) === 0 ? ' disabled' : ''}>−</button>
+            <span class="t-mono stepper-val" aria-live="polite">${alc[k] || 0}</span>
+            <button type="button" class="btn-step" data-act="alc" data-k="${k}" data-v="1" aria-label="${l} víc">+</button>
+          </div>
+        </div>`).join('')}</div>
+        <button type="button" class="btn btn-sec btn-full" data-act="ciNext">${alcoholSummary(alc) === 'Nic' ? 'Nic' : 'Dál'}</button>`;
+    }
+  },
+  tags: {
+    q: () => 'Změnilo se něco? Ťukni jen na změny.',
+    summary: () => {
+      const t = effectiveTags(ui.date);
+      const parts = [
+        (PLACES.find(p => p[0] === t.place) || PLACES[0])[1],
+        (PARTNERS.find(p => p[0] === t.partner) || PARTNERS[0])[1]
+      ];
+      BOOL_TAGS.forEach(([k, l]) => { if (t[k]) parts.push(l); });
+      REGEN.forEach(([k, l]) => { if ((t.regen || []).includes(k)) parts.push(l); });
+      store.settings.customTags.forEach(ct => { if ((t.custom || {})[ct.id]) parts.push(ct.name); });
+      return parts.join(', ');
+    },
+    controls: () => {
+      const t = effectiveTags(ui.date);
+      return `<div class="stack-8">
+          <span class="t-muted">Kde spím</span>
+          ${segHtml('tagSeg', 'place', PLACES, t.place)}
+        </div>
+        <div class="stack-8">
+          <span class="t-muted">S kým</span>
+          ${segHtml('tagSeg', 'partner', PARTNERS, t.partner)}
+        </div>
+        <div class="stack-8">
+          <span class="t-muted">Štítky</span>
+          <div class="chips">
+            ${BOOL_TAGS.map(([k, l]) => chipHtml('tagBool', k, l, t[k])).join('')}
+            ${store.settings.customTags.map(ct => chipHtml('tagCustom', ct.id, ct.name, (t.custom || {})[ct.id])).join('')}
+          </div>
+        </div>
+        <div class="stack-8">
+          <span class="t-muted">Regenerace</span>
+          <div class="chips">${REGEN.map(([k, l]) => chipHtml('tagRegen', k, l, (t.regen || []).includes(k))).join('')}</div>
+        </div>
+        <button type="button" class="btn btn-sec btn-full" data-act="ciNext">Dál</button>`;
+    }
+  },
+  main: {
+    q: () => `Splnil jsi hlavní věc dne: „${getDay(ui.date).mainThing}“?`,
+    summary: () => {
+      const v = getDay(ui.date).mainThingDone;
+      return v === true ? 'Ano' : v === false ? 'Ne' : '';
+    },
+    controls: () => {
+      const v = getDay(ui.date).mainThingDone;
+      return `<div class="grid-2">
+        ${chipHtml('mainDone', 'yes', 'Ano', v === true)}
+        ${chipHtml('mainDone', 'no', 'Ne', v === false)}
+      </div>`;
+    }
+  }
+};
+
+VIEWS.checkin = {
+  title: 'Check-in',
+  render() {
+    const ci = ciEnsure();
+    const d = getDay(ui.date);
+    let html = `<div class="stack-20">${dateSegHtml()}<div class="chat">`;
+    ci.steps.forEach((id, i) => {
+      if (i > ci.step) return;
+      const s = CI_STEPS[id];
+      const open = i === ci.step || i === ci.edit;
+      html += `<div class="chat-step${ci.animate === i ? ' enter' : ''}" data-step="${i}">
+        <p class="bubble">${esc(s.q())}</p>
+        ${open
+          ? `<div class="chat-controls stack-12">${s.controls()}</div>`
+          : `<button type="button" class="bubble bubble-answer" data-act="ciEdit" data-i="${i}" aria-label="Upravit odpověď: ${esc(s.summary())}">${esc(s.summary())}</button>`}
+      </div>`;
+    });
+    if (ci.step >= ci.steps.length) {
+      html += `<div class="chat-step${ci.animate === ci.steps.length ? ' enter' : ''}" data-step="end">
+        <p class="bubble">${d.checkinDone ? 'Check-in je uložený. Změny se ukládají průběžně.' : 'Hotovo. Stačí uložit.'}</p>
+      </div>`;
+    }
+    html += '</div>';
+    if (ci.step >= ci.steps.length && ci.edit === null) {
+      html += `<button type="button" class="btn btn-primary btn-full" data-act="ciSave">${d.checkinDone ? 'Uložit znovu' : 'Uložit check-in'}</button>`;
+    }
+    return html + '</div>';
+  },
+  bind() {
+    loadCoffeeDiary();
+    const ci = ui.ci;
+    if (ci.animate === null) return;
+    const el = viewRoot.querySelector('.chat-step.enter');
+    ci.animate = null;
+    if (!el) return;
+    if (el.animate) {
+      el.animate(reducedMotion() ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'translateY(0)' }],
+        { duration: 220, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
+    }
+    const r = el.getBoundingClientRect();
+    if (r.bottom > window.innerHeight - 96) {
+      window.scrollBy({ top: r.bottom - window.innerHeight + 120, behavior: reducedMotion() ? 'auto' : 'smooth' });
+    }
+  }
+};
+
+ACTIONS.ciNext = () => {
+  const ci = ciEnsure();
+  if (ci.edit !== null) {
+    ci.edit = null;
+  } else {
+    ci.step++;
+    ci.animate = ci.step;
+  }
+  ci.addingCaffeine = false;
+  render();
+};
+ACTIONS.ciEdit = d => {
+  const ci = ciEnsure();
+  ci.edit = Number(d.i);
+  render();
+};
+ACTIONS.toggleCi = d => {
+  updateDay(ui.date, { [d.k]: !(getDay(ui.date)[d.k] === true) });
+  render();
+};
+ACTIONS.addActivity = () => pushRoute('activity', { draft: { date: ui.date, type: 'football_training' } });
+ACTIONS.editActivity = d => {
+  const a = store.activities[d.id];
+  if (a) pushRoute('activity', { draft: clone(a) });
+};
+ACTIONS.showCaffeine = () => { ciEnsure().addingCaffeine = true; render(); document.getElementById('caffeineTime')?.focus(); };
+ACTIONS.addCaffeine = () => {
+  const v = document.getElementById('caffeineTime').value;
+  if (!/^\d{2}:\d{2}$/.test(v)) { toast('Zadej čas'); return; }
+  const extra = [...(getDay(ui.date).caffeineExtra || []), v].sort();
+  updateDay(ui.date, { caffeineExtra: extra });
+  ciEnsure().addingCaffeine = false;
+  render();
+};
+ACTIONS.removeCaffeine = d => {
+  const extra = [...(getDay(ui.date).caffeineExtra || [])];
+  extra.splice(Number(d.i), 1);
+  updateDay(ui.date, { caffeineExtra: extra });
+  render();
+};
+ACTIONS.alc = d => {
+  const alc = { ...(getDay(ui.date).alcohol || {}) };
+  alc[d.k] = Math.max(0, (alc[d.k] || 0) + Number(d.v));
+  updateDay(ui.date, { alcohol: alc });
+  render();
+};
+ACTIONS.tagSeg = d => { setTag(ui.date, d.k, d.v); render(); };
+ACTIONS.tagBool = d => { setTag(ui.date, d.k, !effectiveTags(ui.date)[d.k]); render(); };
+ACTIONS.tagCustom = d => {
+  const custom = { ...(effectiveTags(ui.date).custom || {}) };
+  custom[d.k] = !custom[d.k];
+  setTag(ui.date, 'custom', custom);
+  render();
+};
+ACTIONS.tagRegen = d => {
+  const regen = [...(effectiveTags(ui.date).regen || [])];
+  const i = regen.indexOf(d.k);
+  if (i >= 0) regen.splice(i, 1); else regen.push(d.k);
+  setTag(ui.date, 'regen', regen);
+  render();
+};
+ACTIONS.mainDone = d => {
+  updateDay(ui.date, { mainThingDone: d.k === 'yes' });
+  ACTIONS.ciNext();
+};
+ACTIONS.ciSave = () => {
+  const cs = coffeeStats(ui.date);
+  const patch = { checkinDone: true, checkinAt: Date.now(), tags: effectiveTags(ui.date) };
+  if (cs) patch.coffeeDiary = cs; // kopie z deníku, ať statistiky nemusí deník číst znovu
+  updateDay(ui.date, patch);
+  ui.ci = null;
+  toast('Check-in uložen');
+  switchRoot('today');
+};

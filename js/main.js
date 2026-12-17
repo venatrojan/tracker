@@ -1,0 +1,66 @@
+'use strict';
+
+// ==================== Start ====================
+
+document.getElementById('backBtn').addEventListener('click', goBack);
+document.querySelectorAll('.nav-btn').forEach(b => b.addEventListener('click', () => switchRoot(b.dataset.root)));
+
+loadLocal();
+history.replaceState({ depth: 0 }, '');
+render();
+
+// ---- Manifest pro přidání na plochu ----
+(function setupManifest() {
+  if (!window.location.protocol.startsWith('http')) return;
+  const abs = f => new URL(f, window.location.href).href;
+  const manifest = {
+    name: 'Tracker',
+    short_name: 'Tracker',
+    description: 'Návyky, večerní check-in, spánek a statistiky',
+    start_url: window.location.origin + window.location.pathname,
+    scope: window.location.origin + window.location.pathname,
+    display: 'standalone',
+    background_color: '#0D1424',
+    theme_color: '#0D1424',
+    icons: [
+      { src: abs('icon-192.png'), sizes: '192x192', type: 'image/png', purpose: 'any' },
+      { src: abs('icon-512.png'), sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
+    ]
+  };
+  const link = document.createElement('link');
+  link.rel = 'manifest';
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' }));
+  document.head.appendChild(link);
+})();
+
+// ---- Nový den a nová verze při návratu do appky ----
+let lastToday = todayKey();
+async function checkForNewVersion() {
+  if (!window.location.protocol.startsWith('http')) return;
+  try {
+    const res = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
+    if (!res.ok) return;
+    const { version } = await res.json();
+    if (!version || version === window.APP_VERSION) return;
+    if (currentRoute().view === 'activity') return; // nerušit rozepsaný formulář
+    const key = 'tracker_reload_' + version; // pojistka proti smyčce
+    if (sessionStorage.getItem(key)) return;
+    sessionStorage.setItem(key, '1');
+    window.location.replace(window.location.pathname + '?v=' + encodeURIComponent(version));
+  } catch (e) {}
+}
+checkForNewVersion();
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+  const t = todayKey();
+  if (t !== lastToday) {
+    // přes noc se appka přepne na nový den (pokud byl vybraný „dnes“)
+    if (ui.date === lastToday) { ui.date = t; ui.ci = null; }
+    if (ui.date < addDays(t, -2)) { ui.date = t; ui.ci = null; }
+    lastToday = t;
+    if (currentRoute().view !== 'activity') render();
+  }
+  loadCoffeeDiary();
+  checkForNewVersion();
+});

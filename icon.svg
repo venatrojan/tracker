@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <rect width="1024" height="1024" fill="#0D1424"/>
+  <!-- prstenec týdenního splnění -->
+  <circle cx="512" cy="512" r="300" fill="none" stroke="#212B49" stroke-width="72"/>
+  <path d="M512 212 A300 300 0 1 1 212 512" fill="none" stroke="#C6F432" stroke-width="72" stroke-linecap="round"/>
+  <!-- fajfka -->
+  <path d="M392 520 L478 606 L640 428" fill="none" stroke="#C6F432" stroke-width="64" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

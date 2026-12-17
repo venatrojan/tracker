@@ -1,0 +1,309 @@
+'use strict';
+
+// ==================== Data: localStorage + Firestore ====================
+// Data trackeru leží pod tracker/{uid}: podkolekce days, activities; nastavení v samotném dokumentu.
+// Kávový deník (users/{uid}) se jen čte, nikdy se do něj nezapisuje.
+
+const firebaseConfig = {
+  apiKey: "AIzaSyBeh8Xz76NejSLw0OQIraEOAIe7M3y17aw",
+  authDomain: "kavovy-denik-b303c.firebaseapp.com",
+  projectId: "kavovy-denik-b303c",
+  storageBucket: "kavovy-denik-b303c.firebasestorage.app",
+  messagingSenderId: "1084094757489",
+  appId: "1:1084094757489:web:8bf6c12b47a470ec9c39d0"
+};
+
+let fbAuth = null;
+let fbDb = null;
+try {
+  if (typeof firebase !== 'undefined') {
+    if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+    fbAuth = firebase.auth();
+    fbDb = firebase.firestore();
+    // Offline cache: zápisy bez signálu se odešlou, až bude síť
+    fbDb.enablePersistence({ synchronizeTabs: true }).catch(() => {});
+  }
+} catch (e) {
+  console.error('Firebase init error:', e);
+}
+
+const LS_KEY = 'tracker_data_v1';
+
+const DEFAULT_SETTINGS = {
+  goals: { steps: 10000, socialMin: 120, sleepH: 8, activityMin: 20 },
+  customTags: [] // [{ id, name }]
+};
+
+// Štítky, které se přenášejí z předchozího dne, a jejich výchozí hodnoty
+const CARRY_TAGS = { place: 'praha', partner: 'sam', exam: false };
+
+const store = {
+  days: {},          // 'YYYY-MM-DD' -> záznam dne
+  activities: {},    // id -> aktivita
+  settings: clone(DEFAULT_SETTINGS),
+  settingsUpdatedAt: 0,
+  dirty: {}          // změny udělané bez přihlášení: 'days/x' -> true | 'activities/x' -> 'delete' | 'settings' -> true
+};
+
+const sync = { user: null, status: 'local', error: '', coffees: null, coffeesAt: 0, unsubs: [] };
+
+function mergeSettings(s) {
+  const out = clone(DEFAULT_SETTINGS);
+  if (s && typeof s === 'object') {
+    out.goals = { ...out.goals, ...(s.goals || {}) };
+    if (Array.isArray(s.customTags)) out.customTags = s.customTags.filter(t => t && t.id && t.name);
+  }
+  return out;
+}
+
+function loadLocal() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(LS_KEY) || 'null');
+    if (!raw) return;
+    store.days = raw.days || {};
+    store.activities = raw.activities || {};
+    store.settings = mergeSettings(raw.settings);
+    store.settingsUpdatedAt = raw.settingsUpdatedAt || 0;
+    store.dirty = raw.dirty || {};
+  } catch (e) {
+    console.error('Načtení lokálních dat selhalo:', e);
+  }
+}
+
+function saveLocal() {
+  try {
+    localStorage.setItem(LS_KEY, JSON.stringify(store));
+  } catch (e) {
+    console.error('Uložení lokálních dat selhalo:', e);
+  }
+}
+
+// Firestore nesnese undefined ani NaN
+function cleanForFirestore(val) {
+  if (val === undefined || val === null) return null;
+  if (typeof val === 'number') return Number.isFinite(val) ? val : null;
+  if (typeof val === 'string' || typeof val === 'boolean') return val;
+  if (Array.isArray(val)) return val.filter(v => v !== undefined).map(cleanForFirestore);
+  if (typeof val === 'object') {
+    const out = {};
+    Object.keys(val).forEach(k => { if (val[k] !== undefined) out[k] = cleanForFirestore(val[k]); });
+    return out;
+  }
+  return null;
+}
+
+function rootRef() {
+  return sync.user && fbDb ? fbDb.collection('tracker').doc(sync.user.uid) : null;
+}
+
+function setSyncError(err) {
+  sync.status = 'error';
+  sync.error = formatFbError(err);
+  notifyChange('sync');
+}
+
+// path: 'days/<datum>', 'activities/<id>' nebo 'settings'; data null = smazat
+function cloudWrite(path, data) {
+  const root = rootRef();
+  if (!root) {
+    store.dirty[path] = data ? true : 'delete';
+    saveLocal();
+    return;
+  }
+  let p;
+  if (path === 'settings') {
+    p = root.set({ settings: cleanForFirestore(store.settings), settingsUpdatedAt: store.settingsUpdatedAt }, { merge: true });
+  } else {
+    const [col, id] = path.split('/');
+    const ref = root.collection(col).doc(id);
+    p = data ? ref.set(cleanForFirestore(data)) : ref.delete();
+  }
+  p.catch(err => {
+    store.dirty[path] = data ? true : 'delete';
+    saveLocal();
+    setSyncError(err);
+  });
+}
+
+function pushDirty() {
+  const paths = Object.keys(store.dirty);
+  store.dirty = {};
+  saveLocal();
+  paths.forEach(path => {
+    if (path === 'settings') return cloudWrite(path, true);
+    const [col, id] = path.split('/');
+    cloudWrite(path, store[col] ? store[col][id] || null : null);
+  });
+}
+
+// ---- Dny ----
+function getDay(key) {
+  return store.days[key] || { date: key };
+}
+
+function updateDay(key, patch) {
+  const d = { ...getDay(key), ...patch, date: key, updatedAt: Date.now() };
+  store.days[key] = d;
+  saveLocal();
+  cloudWrite('days/' + key, d);
+  return d;
+}
+
+// Štítky dne včetně přenesených z posledního dne, kde byly nastavené
+function effectiveTags(key) {
+  const out = { ...(getDay(key).tags || {}) };
+  let earlier = null;
+  Object.keys(CARRY_TAGS).forEach(t => {
+    if (out[t] !== undefined) return;
+    if (!earlier) earlier = Object.keys(store.days).filter(k => k < key).sort().reverse();
+    const prev = earlier.find(k => store.days[k].tags && store.days[k].tags[t] !== undefined);
+    out[t] = prev ? store.days[prev].tags[t] : CARRY_TAGS[t];
+  });
+  return out;
+}
+
+function setTag(key, tag, value) {
+  updateDay(key, { tags: { ...effectiveTags(key), [tag]: value } });
+}
+
+// ---- Aktivity ----
+function activitiesFor(key) {
+  return Object.values(store.activities)
+    .filter(a => a.date === key)
+    .sort((a, b) => String(a.start || '99').localeCompare(String(b.start || '99')) || (a.createdAt || 0) - (b.createdAt || 0));
+}
+
+function saveActivity(a) {
+  const rec = { ...a, id: a.id || newId(), source: a.source || 'manual', updatedAt: Date.now() };
+  if (!rec.createdAt) rec.createdAt = Date.now();
+  store.activities[rec.id] = rec;
+  saveLocal();
+  cloudWrite('activities/' + rec.id, rec);
+  return rec;
+}
+
+function deleteActivity(id) {
+  delete store.activities[id];
+  saveLocal();
+  cloudWrite('activities/' + id, null);
+}
+
+// Posilovny v týdnu (Po–Ne), do kterého patří den
+function gymCountInWeek(key) {
+  const start = weekStartKey(key);
+  const end = addDays(start, 6);
+  return Object.values(store.activities).filter(a => a.type === 'gym' && a.date >= start && a.date <= end).length;
+}
+
+// ---- Nastavení ----
+function updateSettings(fn) {
+  fn(store.settings);
+  store.settingsUpdatedAt = Date.now();
+  saveLocal();
+  cloudWrite('settings', true);
+}
+
+// ---- Kávový deník (jen čtení) ----
+async function loadCoffeeDiary(force) {
+  if (!sync.user || !fbDb) return;
+  if (!force && Date.now() - sync.coffeesAt < 60000) return;
+  sync.coffeesAt = Date.now();
+  try {
+    const snap = await fbDb.collection('users').doc(sync.user.uid).get();
+    const data = snap.exists ? snap.data() : null;
+    sync.coffees = data && Array.isArray(data.coffees) ? data.coffees : [];
+    notifyChange('coffee');
+  } catch (e) {
+    console.error('Kávový deník se nenačetl:', e);
+  }
+}
+
+// Počet káv a čas poslední v daný den; null = deník není k dispozici
+function coffeeStats(key) {
+  if (!sync.coffees) return null;
+  let count = 0;
+  let last = null;
+  sync.coffees.forEach(c => (Array.isArray(c.brews) ? c.brews : []).forEach(b => {
+    const t = b && b.createdAt ? new Date(b.createdAt) : null;
+    if (!t || isNaN(t) || dayKeyOf(t) !== key) return;
+    count++;
+    if (!last || t > last) last = t;
+  }));
+  return { count, last: last ? hm(last) : null };
+}
+
+// ---- Přihlášení a synchronizace ----
+function formatFbError(err) {
+  const code = err && err.code ? String(err.code) : '';
+  if (code.includes('invalid-credential') || code.includes('wrong-password') || code.includes('user-not-found')) return 'Neplatný e-mail nebo heslo.';
+  if (code.includes('permission-denied')) return 'Přístup zamítnut. Zkontroluj pravidla Firestore (blok pro tracker).';
+  if (code.includes('invalid-email')) return 'Tohle není platný e-mail.';
+  if (code.includes('too-many-requests')) return 'Moc pokusů, zkus to za chvíli.';
+  if (code.includes('network-request-failed')) return 'Chybí připojení k internetu.';
+  const msg = err && err.message ? err.message : String(err || 'Neznámá chyba');
+  return code ? code + ': ' + msg : msg;
+}
+
+function applySnapshot(col, snap) {
+  let changed = false;
+  snap.docChanges().forEach(ch => {
+    const id = ch.doc.id;
+    if (ch.type === 'removed') {
+      if (store[col][id]) { delete store[col][id]; changed = true; }
+      return;
+    }
+    const remote = ch.doc.data();
+    const local = store[col][id];
+    if (!local || (remote.updatedAt || 0) > (local.updatedAt || 0)) {
+      store[col][id] = remote;
+      changed = true;
+    }
+  });
+  if (!snap.metadata.fromCache && sync.status !== 'error') sync.status = 'synced';
+  if (changed) saveLocal();
+  notifyChange(changed ? 'remote' : 'sync');
+}
+
+function onSyncError(err) { setSyncError(err); }
+
+if (fbAuth && fbDb) {
+  fbAuth.onAuthStateChanged(user => {
+    sync.unsubs.forEach(f => f());
+    sync.unsubs = [];
+    sync.user = user || null;
+    sync.coffees = null;
+    sync.coffeesAt = 0;
+    sync.error = '';
+    if (!user) {
+      sync.status = 'local';
+      notifyChange('auth');
+      return;
+    }
+    sync.status = 'syncing';
+    notifyChange('auth');
+    pushDirty();
+    const root = rootRef();
+    sync.unsubs.push(root.collection('days').onSnapshot(s => applySnapshot('days', s), onSyncError));
+    sync.unsubs.push(root.collection('activities').onSnapshot(s => applySnapshot('activities', s), onSyncError));
+    sync.unsubs.push(root.onSnapshot(snap => {
+      const r = snap.exists ? snap.data() : null;
+      if (r && (r.settingsUpdatedAt || 0) > store.settingsUpdatedAt) {
+        store.settings = mergeSettings(r.settings);
+        store.settingsUpdatedAt = r.settingsUpdatedAt;
+        saveLocal();
+        notifyChange('remote');
+      }
+    }, onSyncError));
+    loadCoffeeDiary(true);
+  });
+}
+
+async function login(email, pass) {
+  await fbAuth.signInWithEmailAndPassword(email, pass);
+}
+async function logout() {
+  await fbAuth.signOut();
+}
+async function resetPassword(email) {
+  await fbAuth.sendPasswordResetEmail(email);
+}

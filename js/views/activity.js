@@ -1,0 +1,132 @@
+'use strict';
+
+// ==================== Formulář aktivity (ruční) ====================
+
+const COMPETITIONS = [['league', 'Liga'], ['cup', 'Pohár'], ['friendly', 'Přátelák']];
+const VENUES = [['home', 'Doma'], ['away', 'Venku']];
+
+function fieldHtml(id, label, input) {
+  return `<div class="field"><label class="t-muted" for="${id}">${label}</label>${input}</div>`;
+}
+
+function textInput(field, value, attrs) {
+  return `<input id="af_${field}" class="input" data-field="${field}" value="${esc(value ?? '')}" ${attrs || 'type="text"'}>`;
+}
+
+function numInput(field, value) {
+  return textInput(field, value, 'type="text" inputmode="numeric" autocomplete="off"');
+}
+
+VIEWS.activity = {
+  title: r => r.draft.id ? 'Upravit aktivitu' : 'Nová aktivita',
+  render(r) {
+    const a = r.draft;
+    const t = a.type;
+    const note = fieldHtml('af_note', 'Poznámka', `<textarea id="af_note" class="input" rows="2" data-field="note">${esc(a.note || '')}</textarea>`);
+    const intensity = `<div class="stack-8"><span class="t-muted">Náročnost</span>${scaleHtml('afSet', 'intensity', 10, a.intensity || null)}</div>`;
+
+    let fields = '';
+    if (t === 'football_training') fields = intensity + note;
+    if (t === 'gym') fields = intensity + '<p class="t-muted">Cviky ze screenshotu z TrainHeroicu přibudou s AI.</p>';
+    if (t === 'other') fields = fieldHtml('af_name', 'Název', textInput('name', a.name)) + intensity + note;
+    if (t === 'football_match') {
+      fields = `
+        <div class="stack-8"><span class="t-muted">Soutěž</span>${segHtml('afSet', 'competition', COMPETITIONS, a.competition || null)}</div>
+        ${fieldHtml('af_opponent', 'Soupeř', textInput('opponent', a.opponent))}
+        <div class="stack-8"><span class="t-muted">Kde</span>${segHtml('afSet', 'venue', VENUES, a.venue || null)}</div>
+        <div class="grid-2">
+          ${fieldHtml('af_scoreUs', 'Góly my', numInput('scoreUs', a.scoreUs))}
+          ${fieldHtml('af_scoreThem', 'Góly soupeř', numInput('scoreThem', a.scoreThem))}
+        </div>
+        <div class="grid-2">
+          ${fieldHtml('af_minutes', 'Odehrané minuty', numInput('minutes', a.minutes))}
+          ${fieldHtml('af_conceded', 'Inkasované góly', numInput('conceded', a.conceded))}
+        </div>
+        ${chipHtml('afClean', 'cleanSheet', 'Čisté konto', a.cleanSheet, 'id="af_clean"')}
+        <div class="stack-8"><span class="t-muted">Hodnocení výkonu</span>${scaleHtml('afSet', 'rating', 10, a.rating || null)}</div>
+        <div class="stack-8"><span class="t-muted">Jak ses cítil</span>${scaleHtml('afSet', 'feeling', 5, a.feeling || null)}</div>
+        ${note}`;
+    }
+
+    return `<div class="stack-20">
+      <div class="type-grid">
+        ${Object.entries(ACTIVITY_TYPES).map(([k, l]) => chipHtml('afSet', 'type', l, t === k, `data-v="${k}"`)).join('')}
+      </div>
+      <div class="grid-2">
+        ${fieldHtml('af_start', 'Od', textInput('start', a.start, 'type="time"'))}
+        ${fieldHtml('af_end', 'Do', textInput('end', a.end, 'type="time"'))}
+      </div>
+      ${fields}
+      <div class="sticky-action stack-8">
+        ${a.id ? `<button type="button" class="btn btn-link btn-danger" data-act="afDelete">${r.confirmDelete ? 'Opravdu smazat?' : 'Smazat aktivitu'}</button>` : ''}
+        <button type="button" class="btn btn-primary btn-full" data-act="afSave">Uložit aktivitu</button>
+      </div>
+    </div>`;
+  },
+  bind(r) {
+    viewRoot.querySelectorAll('[data-field]').forEach(el => {
+      el.addEventListener('input', () => {
+        r.draft[el.dataset.field] = el.value;
+        // čisté konto se samo nastaví podle inkasovaných gólů, dokud ho neopravíš ručně
+        if (el.dataset.field === 'conceded' && !r.draft.cleanSheetManual) {
+          const c = parseNum(el.value);
+          r.draft.cleanSheet = c === 0;
+          const chip = document.getElementById('af_clean');
+          chip.classList.toggle('selected', r.draft.cleanSheet);
+          chip.setAttribute('aria-pressed', r.draft.cleanSheet);
+        }
+      });
+    });
+  }
+};
+
+ACTIONS.afSet = d => {
+  const r = currentRoute();
+  r.draft[d.k] = d.k === 'type' || d.k === 'competition' || d.k === 'venue' ? d.v : Number(d.v);
+  render();
+};
+
+ACTIONS.afClean = () => {
+  const r = currentRoute();
+  r.draft.cleanSheet = !r.draft.cleanSheet;
+  r.draft.cleanSheetManual = true;
+  render();
+};
+
+ACTIONS.afDelete = () => {
+  const r = currentRoute();
+  if (!r.confirmDelete) {
+    r.confirmDelete = true;
+    render();
+    return;
+  }
+  deleteActivity(r.draft.id);
+  toast('Aktivita smazána');
+  goBack();
+};
+
+ACTIONS.afSave = () => {
+  const a = currentRoute().draft;
+  const rec = { id: a.id, date: a.date, type: a.type, source: a.source || 'manual', createdAt: a.createdAt, start: a.start || '', end: a.end || '' };
+  if (a.whoopId) rec.whoopId = a.whoopId;
+  if (a.type !== 'football_match') rec.intensity = a.intensity || null;
+  if (a.type !== 'gym') rec.note = (a.note || '').trim();
+  if (a.type === 'other') rec.name = (a.name || '').trim();
+  if (a.type === 'football_match') {
+    Object.assign(rec, {
+      competition: a.competition || null,
+      opponent: (a.opponent || '').trim(),
+      venue: a.venue || null,
+      scoreUs: parseNum(a.scoreUs),
+      scoreThem: parseNum(a.scoreThem),
+      minutes: parseNum(a.minutes),
+      conceded: parseNum(a.conceded),
+      cleanSheet: !!a.cleanSheet,
+      rating: a.rating || null,
+      feeling: a.feeling || null
+    });
+  }
+  saveActivity(rec);
+  toast('Aktivita uložena');
+  goBack();
+};
