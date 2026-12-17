@@ -65,7 +65,7 @@ Platí, dokud je Václav nezmění. Při změně uprav i tenhle seznam.
 - Kávový deník: čte se `users/{uid}` → `coffees[].brews[].createdAt`, snímek se uloží ke dni při check-inu.
 
 **Cloud Functions** (`functions/`)
-- Node 22, ESM, firebase-functions v2, region `europe-west1`, codebase `tracker`, `maxInstances: 2`.
+- Node 24 (podpora do 4/2028), ESM, firebase-functions v2, region `europe-west1`, codebase `tracker`, `maxInstances: 2`.
   Nasazuje se jen `firebase deploy --only functions:tracker`; `firebase.json` neobsahuje Firestore pravidla,
   aby je nasazení nepřepsalo.
 - `readScreenshot`: model `claude-haiku-5-5`, strukturovaný výstup (zod), jen pro `OWNER_UID`, max 30 volání denně.

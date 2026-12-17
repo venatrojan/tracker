@@ -31,7 +31,7 @@ Odhad: Haiku 5.5 stojí 0,10 USD za milion vstupních tokenů, jeden screenshot 
 
 ## C. Nasazení funkcí (jednou z počítače)
 
-6. Nainstaluj [Node.js 22 LTS](https://nodejs.org), pak v terminálu:
+6. Nainstaluj [Node.js 24 LTS](https://nodejs.org/en/download), pak v terminálu:
    ```bash
    npm install -g firebase-tools
    firebase login
