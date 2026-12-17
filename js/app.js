@@ -156,5 +156,24 @@ function dayEditable(key) { return key >= addDays(todayKey(), -2) && key <= toda
 
 const CHECK_ICON = '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>';
 
+// iOS 26: po zavření klávesnice zůstane stránka posunutá a spodní lišta „plave“ nad okrajem.
+// Když se viditelná plocha zase zvětší, vrátit posun a přinutit fixní prvky přepočítat pozici.
+if (window.visualViewport) {
+  let vvHeight = window.visualViewport.height;
+  window.visualViewport.addEventListener('resize', () => {
+    const h = window.visualViewport.height;
+    if (h > vvHeight + 100) {
+      window.scrollTo(window.scrollX, window.scrollY);
+      ['bottomNav', 'toast'].forEach(id => {
+        const el = document.getElementById(id);
+        el.style.display = 'none';
+        void el.offsetHeight;
+        el.style.display = '';
+      });
+    }
+    vvHeight = h;
+  });
+}
+
 // iOS Safari bez posluchače touchstart ignoruje :active, stisk by neměl odezvu
 document.addEventListener('touchstart', () => {}, { passive: true });
