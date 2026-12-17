@@ -216,6 +216,7 @@ Přehledy dostanou vlastní záložku: Dnešek | Úkoly | Check-in | Přehledy. 
 - [x] Brankářská karta: odehrané i nadcházející zápasy, filtr podle soutěže, minuty, čistá konta, inkasované góly, vývoj vlastního hodnocení
 - [x] Posilovna: počet tréninků, vývoj vah u hlavních cviků, odhad maxima na 1 opakování, osobní rekordy (po potvrzení screenshotu krátké „nový osobní rekord“)
 - [x] Roční heatmapa s přepínačem metriky (checklist, recovery, pocit, spánek), klepnutí na den otevře jeho záznam
+- [x] Widgety na ploše iPhonu přes Scriptable (`widgety/`): kruhy recovery, spánek, výkon spánku a strain; kroky (i na zamčenou obrazovku); denní checklist
 
 *3c – březen a dál (až bude dost nocí)*
 

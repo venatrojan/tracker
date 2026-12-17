@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { socialMinutes, toKgSets, pragueNow, decideNotifications, morningMessage, addDayKey, matchEveMessage } from './lib.js';
+import { socialMinutes, toKgSets, pragueNow, decideNotifications, morningMessage, addDayKey, matchEveMessage, widgetPayload, tokenOk } from './lib.js';
 
 // 17. 12. 2026 je zimní čas: Praha = UTC+1
 const at = hm => Date.parse('2026-12-17T' + hm + ':00+01:00');
@@ -78,4 +78,36 @@ test('večer před zápasem jednou ve 21:00', () => {
   assert.equal(decideNotifications({ now: at('21:15'), match, meta: { matchSent: '2026-12-17' } }).send.length, 0);
   assert.equal(decideNotifications({ now: at('21:00') }).send.length, 0);
   assert.equal(matchEveMessage({ opponent: '' }, null).body, 'Zítra zápas. Dnes aspoň 8 h spánku.');
+});
+
+test('widget: Whoop z kolekce whoop, checklist podle cílů', () => {
+  const p = widgetPayload({
+    key: '2026-12-17',
+    day: { suppMorning: true, screenTime: { socialMin: 150 } },
+    whoop: { recovery: 72, sleepMin: 462, sleepPerf: 88, sleepNeedMin: 500, strain: 12.4, steps: 10400, hrv: 80 },
+    settings: { goals: { steps: 9000 } }
+  });
+  assert.deepEqual(p.whoop, { recovery: 72, sleepMin: 462, sleepPerf: 88, sleepNeedMin: 500, strain: 12.4, steps: 10400 });
+  assert.deepEqual(p.checklist.map(i => i.done), [true, false, false, true, false]);
+  assert.equal(p.done, 2);
+  assert.equal(p.total, 5);
+  assert.equal(p.goals.sleepMin, 480);
+});
+
+test('widget: bez Whoopu a bez dne', () => {
+  const p = widgetPayload({ key: '2026-12-17' });
+  assert.equal(p.whoop, null);
+  assert.deepEqual(p.checklist.map(i => i.done), [null, null, null, false, false]);
+  assert.equal(p.total, 2);
+  // starší model: whoop přímo u dne
+  assert.equal(widgetPayload({ key: 'x', day: { whoop: { steps: 5 } } }).whoop.steps, 5);
+});
+
+test('widget: token', () => {
+  const t = 'a'.repeat(32);
+  assert.equal(tokenOk(t, 'Bearer ' + t), true);
+  assert.equal(tokenOk(t, 'Bearer ' + 'b'.repeat(32)), false);
+  assert.equal(tokenOk(t, t), false);
+  assert.equal(tokenOk('', 'Bearer '), false);
+  assert.equal(tokenOk('short', 'Bearer short'), false);
 });

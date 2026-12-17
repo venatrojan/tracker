@@ -83,6 +83,8 @@ Platí, dokud je Václav nezmění. Při změně uprav i tenhle seznam.
 - `sw.js` jen pro push a kliknutí na notifikaci, nic necachuje (aktualizace řeší `version.json`).
 - Tajemství: `ANTHROPIC_API_KEY`, `VAPID_PRIVATE_KEY` (později `WHOOP_CLIENT_ID`, `WHOOP_CLIENT_SECRET`);
   parametry `OWNER_UID`, `VAPID_PUBLIC_KEY`.
+- `trackerWidget` (HTTP GET, `Authorization: Bearer` = secret `WIDGET_TOKEN`): jen čte dnešek vlastníka (Whoop z `whoop/{den}`, nebo `day.whoop`, a checklist)
+  pro Scriptable widgety ve `widgety/` (kruhy, kroky, checklist). Skripty jsou samostatné, společná část je zkopírovaná v každém.
 - Testy logiky: `cd functions && npm test`.
 
 **Design a pohyb**

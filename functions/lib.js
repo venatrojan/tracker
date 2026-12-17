@@ -1,4 +1,5 @@
 // Čisté pomocné funkce (bez Firebase), aby šly otestovat: node --test
+import { timingSafeEqual } from 'node:crypto';
 
 // Sociální sítě, které se počítají do limitu (názvy tak, jak je ukazuje čas u obrazovky)
 const SOCIAL_APPS = new Set(['x', 'twitter', 'tiktok', 'instagram']);
@@ -101,4 +102,47 @@ export function decideNotifications({ now, settings, meta, day, tasks, match }) 
   if (snoozeDue) patch.snoozeUntil = null;
 
   return { send, patch };
+}
+
+// ==================== Widgety (Scriptable) ====================
+
+const WIDGET_GOALS = { steps: 10000, socialMin: 120, sleepH: 8 };
+const num = v => (v === null || v === undefined || Number.isNaN(Number(v)) ? null : Number(v));
+
+// Data pro widgety na ploše: Whoop dne a denní checklist (stejné položky jako na Dnešku).
+// whoop: dokument whoop/{den}, nebo starší day.whoop; settings: kořenový dokument tracker/{uid}.settings
+export function widgetPayload({ key, day, whoop, settings }) {
+  const d = day || {};
+  const g = { ...WIDGET_GOALS, ...((settings && settings.goals) || {}) };
+  const src = whoop || d.whoop || null;
+  const w = src ? {
+    recovery: num(src.recovery), sleepMin: num(src.sleepMin), sleepPerf: num(src.sleepPerf),
+    sleepNeedMin: num(src.sleepNeedMin), strain: num(src.strain), steps: num(src.steps)
+  } : null;
+  const social = d.screenTime ? num(d.screenTime.socialMin) : null;
+  const auto = (label, value, done) => ({ label, value, done: value === null ? null : done });
+  const checklist = [
+    auto('Kroky', w && w.steps, w && w.steps >= g.steps),
+    auto('Sociální sítě', social, social <= g.socialMin),
+    auto('Spánek', w && w.sleepMin, w && w.sleepMin >= g.sleepH * 60),
+    { label: 'Ranní suplementy', value: null, done: d.suppMorning === true },
+    { label: 'Večerní suplementy', value: null, done: d.suppEvening === true }
+  ];
+  const known = checklist.filter(i => i.done !== null);
+  return {
+    date: key,
+    whoop: w,
+    goals: { steps: g.steps, sleepMin: Math.round(g.sleepH * 60), socialMin: g.socialMin },
+    checklist,
+    done: known.filter(i => i.done).length,
+    total: known.length
+  };
+}
+
+// Porovnání tokenu v konstantním čase
+export function tokenOk(expected, header) {
+  const m = /^Bearer (.+)$/.exec(header || '');
+  if (!expected || expected.length < 20 || !m) return false;
+  const a = Buffer.from(expected), b = Buffer.from(m[1]);
+  return a.length === b.length && timingSafeEqual(a, b);
 }
