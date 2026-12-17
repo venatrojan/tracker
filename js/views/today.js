@@ -8,13 +8,12 @@ function socialItem(d, g) {
   return { k: 'social', label: 'Sociální sítě', sub: 'pod ' + fmtNum(g.socialMin) + ' min', value: has ? st.socialMin + ' min' : '', done: has ? st.socialMin <= g.socialMin : null };
 }
 
-// Whoop zatím není napojený; až bude, uloží ke dni d.whoop = { recovery, sleepMin, strain, steps }
 function fmtSleep(min) { return Math.floor(min / 60) + ' h ' + (min % 60) + ' min'; }
 
 function checklistItems(key) {
   const d = getDay(key);
   const g = store.settings.goals;
-  const w = d.whoop || {};
+  const w = whoopFor(key) || {};
   const hasSteps = w.steps !== null && w.steps !== undefined;
   const hasSleep = w.sleepMin !== null && w.sleepMin !== undefined;
   return [
@@ -42,7 +41,7 @@ function checkRowHtml(it) {
 }
 
 function whoopHtml(d) {
-  const w = d.whoop;
+  const w = whoopFor(d.date);
   if (!w) return '';
   const tile = (label, val) => `<div class="tile"><span class="t-muted">${label}</span><span class="t-title t-mono">${val}</span></div>`;
   return `<section class="tiles">

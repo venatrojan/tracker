@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { socialMinutes, toKgSets, pragueNow, decideNotifications, morningMessage } from './lib.js';
+import { createHmac } from 'node:crypto';
+import { socialMinutes, toKgSets, pragueNow, decideNotifications, morningMessage, whoopDays, cycleDayKey, whoopSignatureOk, wakeNotification } from './lib.js';
 
 // 17. 12. 2026 je zimní čas: Praha = UTC+1
 const at = hm => Date.parse('2026-12-17T' + hm + ':00+01:00');
@@ -61,4 +62,68 @@ test('ranní notifikace s úkoly na dnes', () => {
   // úkol odškrtnutý dřív nebo s pozdějším termínem: nic
   assert.equal(decideNotifications({ now: at('09:00'), day: { mood: 7 }, tasks: [{ title: 'Neděle', due: '2026-12-20', done: false }] }).send.length, 0);
   assert.equal(morningMessage({ mood: 7 }, [{ title: 'x', due: '2026-12-17', done: true }], '2026-12-17'), null);
+});
+
+// ---- Whoop: ukázková data ve tvaru API v2 (noc ze 16. na 17. 12., trénink 17. 12. večer) ----
+const SLEEP_ID = '11111111-1111-4111-8111-111111111111';
+const sample = {
+  cycles: [
+    { id: 93845, start: '2026-12-16T22:40:00.000Z', end: null, timezone_offset: '+01:00', score_state: 'SCORED', score: { strain: 12.348, kilojoule: 8000 }, step_count: 11234 },
+    { id: 93800, start: '2026-12-15T23:10:00.000Z', end: '2026-12-16T22:40:00.000Z', score_state: 'SCORED', score: { strain: 8.9 }, step_count: null }
+  ],
+  recoveries: [
+    { cycle_id: 93845, sleep_id: SLEEP_ID, score_state: 'SCORED', score: { recovery_score: 67, resting_heart_rate: 52, hrv_rmssd_milli: 61.7 } },
+    { cycle_id: 99999, sleep_id: 'x', score_state: 'SCORED', score: { recovery_score: 10 } }
+  ],
+  sleeps: [
+    { id: SLEEP_ID, start: '2026-12-16T22:40:00.000Z', end: '2026-12-17T06:10:00.000Z', nap: false, score_state: 'SCORED',
+      score: { sleep_performance_percentage: 88, sleep_efficiency_percentage: 91.4,
+        stage_summary: { total_in_bed_time_milli: 27000000, total_awake_time_milli: 1800000, total_no_data_time_milli: 0,
+          total_light_sleep_time_milli: 12600000, total_slow_wave_sleep_time_milli: 5400000, total_rem_sleep_time_milli: 6300000 } } },
+    { id: 'nap', start: '2026-12-17T13:00:00.000Z', end: '2026-12-17T13:30:00.000Z', nap: true, score_state: 'SCORED',
+      score: { stage_summary: { total_light_sleep_time_milli: 1800000, total_slow_wave_sleep_time_milli: 0, total_rem_sleep_time_milli: 0 } } }
+  ],
+  workouts: [
+    { id: 'w2', start: '2026-12-17T17:30:00.000Z', end: '2026-12-17T19:10:00.000Z', sport_name: 'soccer', score_state: 'SCORED', score: { strain: 14.24, average_heart_rate: 141, max_heart_rate: 187 } },
+    { id: 'w1', start: '2026-12-17T07:00:00.000Z', end: '2026-12-17T07:12:00.000Z', sport_name: 'walking', score_state: 'PENDING_SCORE' },
+    { id: 'late', start: '2026-12-18T00:30:00.000Z', end: '2026-12-18T01:00:00.000Z', sport_name: 'running', score: { strain: 5 } }
+  ]
+};
+
+test('Whoop: cyklus patří ke dni probuzení', () => {
+  assert.equal(cycleDayKey({ start: '2026-12-16T22:40:00.000Z' }), '2026-12-17');
+  assert.equal(cycleDayKey({ start: '2026-12-17T01:30:00.000Z' }), '2026-12-17'); // usnul po půlnoci
+});
+
+test('Whoop: data ke dni', () => {
+  const days = whoopDays(sample);
+  const d = days['2026-12-17'];
+  assert.equal(d.recovery, 67);
+  assert.equal(d.hrv, 62);
+  assert.equal(d.rhr, 52);
+  assert.equal(d.sleepMin, 405); // 3,5 + 1,5 + 1,75 h, bez zdřímnutí
+  assert.equal(d.sleepPerf, 88);
+  assert.equal(d.sleepEff, 91);
+  assert.equal(d.strain, 12.3);
+  assert.equal(d.steps, 11234);
+  assert.deepEqual(d.workouts.map(w => [w.id, w.min, w.strain]), [['w1', 12, null], ['w2', 100, 14.2], ['late', 30, 5]]); // 1:30 ještě patří ke 17.
+  assert.equal(days['2026-12-16'].steps, null);
+  assert.equal(days['2026-12-16'].strain, 8.9);
+});
+
+test('Whoop: podpis webhooku', () => {
+  const body = Buffer.from('{"user_id":1,"id":"' + SLEEP_ID + '","type":"sleep.updated","trace_id":"t"}');
+  const sig = createHmac('sha256', 'tajne').update('1766000000000').update(body).digest('base64');
+  assert.equal(whoopSignatureOk('tajne', '1766000000000', body, sig), true);
+  assert.equal(whoopSignatureOk('jine', '1766000000000', body, sig), false);
+  assert.equal(whoopSignatureOk('tajne', '1766000000001', body, sig), false);
+  assert.equal(whoopSignatureOk('tajne', null, body, sig), false);
+});
+
+test('Whoop: ranní notifikace po spánku jen dopoledne a jednou', () => {
+  assert.equal(wakeNotification({ now: at('06:15'), sleepMin: 400 }).tag, 'morning');
+  assert.equal(wakeNotification({ now: at('06:15'), sleepMin: null }), null);
+  assert.equal(wakeNotification({ now: at('13:00'), sleepMin: 400 }), null);
+  assert.equal(wakeNotification({ now: at('06:15'), sleepMin: 400, meta: { morningSent: '2026-12-17' } }), null);
+  assert.equal(wakeNotification({ now: at('06:15'), sleepMin: 400, day: { mood: 7 } }), null);
 });

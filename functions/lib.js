@@ -1,4 +1,5 @@
 // Čisté pomocné funkce (bez Firebase), aby šly otestovat: node --test
+import { createHmac, timingSafeEqual } from 'node:crypto';
 
 // Sociální sítě, které se počítají do limitu (názvy tak, jak je ukazuje čas u obrazovky)
 const SOCIAL_APPS = new Set(['x', 'twitter', 'tiktok', 'instagram']);
@@ -81,4 +82,80 @@ export function decideNotifications({ now, settings, meta, day, tasks }) {
   if (snoozeDue) patch.snoozeUntil = null;
 
   return { send, patch };
+}
+
+// ==================== Whoop ====================
+
+const H = 3600e3;
+const keyAt = ms => pragueNow(new Date(ms)).key;
+const minutes = ms => Math.round((ms || 0) / 60000);
+
+// Cyklus začíná usnutím (večer nebo po půlnoci), patří ke dni, kdy ses probudil: začátek + 12 h
+export function cycleDayKey(cycle) {
+  return keyAt(Date.parse(cycle.start) + 12 * H);
+}
+
+// Stažená data z API v2 → { 'RRRR-MM-DD': { recovery, hrv, rhr, sleepMin, sleepPerf, sleepEff, strain, steps, workouts } }
+// Spánek a recovery patří ke dni probuzení, strain a kroky k cyklu toho dne, tréninky ke dni začátku (den od 4:00).
+export function whoopDays({ cycles = [], recoveries = [], sleeps = [], workouts = [] }) {
+  const days = {};
+  const day = key => (days[key] ||= { recovery: null, hrv: null, rhr: null, sleepMin: null, sleepPerf: null, sleepEff: null, strain: null, steps: null, workouts: [] });
+  const cycleKey = {};
+
+  cycles.forEach(c => {
+    const key = cycleDayKey(c);
+    cycleKey[c.id] = key;
+    const d = day(key);
+    if (c.score && c.score.strain != null) d.strain = Math.round(c.score.strain * 10) / 10;
+    if (c.step_count != null) d.steps = c.step_count;
+  });
+
+  // hlavní spánek (ne zdřímnutí); kdyby jich bylo víc, vyhraje delší
+  sleeps.filter(s => !s.nap && s.score_state === 'SCORED' && s.score && s.score.stage_summary).forEach(s => {
+    const st = s.score.stage_summary;
+    const min = minutes(st.total_light_sleep_time_milli + st.total_slow_wave_sleep_time_milli + st.total_rem_sleep_time_milli);
+    const d = day(keyAt(Date.parse(s.end)));
+    if (d.sleepMin !== null && d.sleepMin >= min) return;
+    d.sleepMin = min;
+    d.sleepPerf = s.score.sleep_performance_percentage ?? null;
+    d.sleepEff = s.score.sleep_efficiency_percentage != null ? Math.round(s.score.sleep_efficiency_percentage) : null;
+  });
+
+  recoveries.filter(r => r.score_state === 'SCORED' && r.score && cycleKey[r.cycle_id]).forEach(r => {
+    const d = day(cycleKey[r.cycle_id]);
+    d.recovery = r.score.recovery_score ?? null;
+    d.hrv = r.score.hrv_rmssd_milli != null ? Math.round(r.score.hrv_rmssd_milli) : null;
+    d.rhr = r.score.resting_heart_rate ?? null;
+  });
+
+  workouts.filter(w => w.end).forEach(w => {
+    const startMs = Date.parse(w.start);
+    day(keyAt(startMs)).workouts.push({
+      id: w.id,
+      start: w.start,
+      end: w.end,
+      min: minutes(Date.parse(w.end) - startMs),
+      sport: w.sport_name || '',
+      strain: w.score && w.score.strain != null ? Math.round(w.score.strain * 10) / 10 : null,
+      avgHr: (w.score && w.score.average_heart_rate) ?? null,
+      maxHr: (w.score && w.score.max_heart_rate) ?? null
+    });
+  });
+  Object.values(days).forEach(d => d.workouts.sort((a, b) => a.start.localeCompare(b.start)));
+  return days;
+}
+
+// Podpis webhooku: base64(HMAC-SHA256(client secret, timestamp + tělo)), časově bezpečné porovnání
+export function whoopSignatureOk(secret, timestamp, rawBody, signature) {
+  if (!timestamp || !signature || !rawBody) return false;
+  const expected = Buffer.from(createHmac('sha256', secret).update(String(timestamp)).update(rawBody).digest('base64'));
+  const got = Buffer.from(String(signature));
+  return expected.length === got.length && timingSafeEqual(expected, got);
+}
+
+// Ranní notifikace hned po zpracovaném spánku (webhook): jen dopoledne, jen jednou za den, se stejným obsahem jako v 9:00
+export function wakeNotification({ now, meta, day, tasks, sleepMin }) {
+  const { key, hhmm } = pragueNow(new Date(now));
+  if (sleepMin == null || hhmm >= '12:00' || (meta && meta.morningSent === key)) return null;
+  return morningMessage(day || {}, tasks, key);
 }

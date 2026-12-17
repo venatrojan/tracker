@@ -1,6 +1,6 @@
-// Cloud Functions trackeru: čtení screenshotů přes Claude API a web push notifikace.
+// Cloud Functions trackeru: čtení screenshotů přes Claude API, web push notifikace a napojení Whoopu.
 // Klíče jsou jen tady jako Firebase secrets, nikdy ve frontendu.
-import { onCall, HttpsError } from 'firebase-functions/v2/https';
+import { onCall, onRequest, HttpsError } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { setGlobalOptions } from 'firebase-functions/v2';
 import { defineSecret, defineString } from 'firebase-functions/params';
@@ -11,7 +11,8 @@ import Anthropic from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { z } from 'zod';
 import * as webpush from 'web-push';
-import { socialMinutes, toKgSets, pragueNow, decideNotifications } from './lib.js';
+import { randomBytes } from 'node:crypto';
+import { socialMinutes, toKgSets, pragueNow, decideNotifications, whoopDays, whoopSignatureOk, wakeNotification } from './lib.js';
 
 initializeApp();
 const db = getFirestore();
@@ -20,6 +21,8 @@ setGlobalOptions({ region: 'europe-west1', maxInstances: 2 });
 
 const ANTHROPIC_API_KEY = defineSecret('ANTHROPIC_API_KEY');
 const VAPID_PRIVATE_KEY = defineSecret('VAPID_PRIVATE_KEY');
+const WHOOP_CLIENT_ID = defineSecret('WHOOP_CLIENT_ID');
+const WHOOP_CLIENT_SECRET = defineSecret('WHOOP_CLIENT_SECRET');
 const OWNER_UID = defineString('OWNER_UID', { description: 'UID tvého účtu (Firebase konzole → Authentication → Users)' });
 const VAPID_PUBLIC_KEY = defineString('VAPID_PUBLIC_KEY', { description: 'Veřejný VAPID klíč (npx web-push generate-vapid-keys)' });
 
@@ -210,4 +213,196 @@ export const notifyTick = onSchedule({ schedule: 'every 15 minutes', timeZone: '
     const sent = await sendToAll(uid, msg);
     logger.info('Notifikace', { tag: msg.tag, sent });
   }
+});
+
+// ==================== Whoop ====================
+// Tokeny leží v trackerSecrets/{uid}: na tu kolekci žádné pravidlo nepouští, čtou ji jen funkce.
+// Stažená data jdou do tracker/{uid}/whoop/{datum}, stav napojení do tracker/{uid}/meta/whoop.
+
+const WHOOP_API = 'https://api.prod.whoop.com/developer';
+const WHOOP_OAUTH = 'https://api.prod.whoop.com/oauth/oauth2';
+const WHOOP_SCOPES = 'offline read:recovery read:cycles read:sleep read:workout';
+const WHOOP_REDIRECT = `https://europe-west1-${process.env.GCLOUD_PROJECT}.cloudfunctions.net/whoopCallback`;
+const WHOOP_SECRETS = [WHOOP_CLIENT_ID, WHOOP_CLIENT_SECRET];
+const SYNC_DAYS = 3; // přepisuje se dnešek a 2 dny zpátky (stejně jako jdou upravovat), stahuje se o den víc
+
+const secretRef = uid => db.collection('trackerSecrets').doc(uid);
+const whoopMetaRef = uid => rootRef(uid).collection('meta').doc('whoop');
+
+async function tokenRequest(params) {
+  const res = await fetch(WHOOP_OAUTH + '/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ ...params, client_id: WHOOP_CLIENT_ID.value(), client_secret: WHOOP_CLIENT_SECRET.value() })
+  });
+  if (!res.ok) throw new Error('Whoop token ' + res.status + ': ' + (await res.text()).slice(0, 200));
+  const t = await res.json();
+  return { access: t.access_token, refresh: t.refresh_token, expiresAt: Date.now() + (t.expires_in || 3600) * 1000 };
+}
+
+// Platný access token; obnova vydá i nový refresh token (starý přestane platit)
+async function whoopToken(uid) {
+  const snap = await secretRef(uid).get();
+  const s = snap.exists ? snap.data() : null;
+  if (!s || !s.refresh) return null;
+  if (s.access && s.expiresAt > Date.now() + 60e3) return s.access;
+  try {
+    const t = await tokenRequest({ grant_type: 'refresh_token', refresh_token: s.refresh, scope: 'offline' });
+    await secretRef(uid).set(t, { merge: true });
+    return t.access;
+  } catch (err) {
+    // souběžná obnova: druhá selže, ale první už uložila nový token
+    const again = (await secretRef(uid).get()).data() || {};
+    if (again.access && again.expiresAt > Date.now() + 60e3) return again.access;
+    throw err;
+  }
+}
+
+async function whoopGetAll(token, path, startIso) {
+  const out = [];
+  let next = '';
+  for (let page = 0; page < 10; page++) {
+    const q = new URLSearchParams({ limit: '25', start: startIso });
+    if (next) q.set('nextToken', next);
+    const res = await fetch(`${WHOOP_API}/v2/${path}?${q}`, { headers: { Authorization: 'Bearer ' + token } });
+    if (!res.ok) throw new Error('Whoop ' + path + ' ' + res.status);
+    const body = await res.json();
+    out.push(...(body.records || []));
+    next = body.next_token;
+    if (!next) break;
+  }
+  return out;
+}
+
+// Stáhne posledních pár dní a přepíše whoop/{datum} pro dnešek a 2 dny zpátky
+async function syncWhoop(uid) {
+  const token = await whoopToken(uid);
+  if (!token) return null;
+  const startIso = new Date(Date.now() - (SYNC_DAYS + 1) * 24 * 3600e3).toISOString();
+  try {
+    const [cycles, recoveries, sleeps, workouts] = await Promise.all(
+      ['cycle', 'recovery', 'activity/sleep', 'activity/workout'].map(p => whoopGetAll(token, p, startIso)));
+    const days = whoopDays({ cycles, recoveries, sleeps, workouts });
+    const today = pragueNow(new Date()).key;
+    const keep = [0, 1, 2].map(i => {
+      const d = new Date(Date.parse(today + 'T12:00:00Z') - i * 24 * 3600e3);
+      return d.toISOString().slice(0, 10);
+    });
+    const batch = db.batch();
+    keep.filter(k => days[k]).forEach(k => {
+      batch.set(rootRef(uid).collection('whoop').doc(k), { ...days[k], date: k, updatedAt: Date.now() });
+    });
+    batch.set(whoopMetaRef(uid), { lastSync: Date.now(), error: null }, { merge: true });
+    await batch.commit();
+    return days[today] || null;
+  } catch (err) {
+    logger.error('Whoop sync selhal', { message: err.message });
+    await whoopMetaRef(uid).set({ error: err.message.slice(0, 200), errorAt: Date.now() }, { merge: true });
+    throw err;
+  }
+}
+
+// Odkaz na přihlášení do Whoopu; state platí 10 minut
+export const whoopAuthUrl = onCall({ secrets: WHOOP_SECRETS }, async req => {
+  const uid = requireOwner(req);
+  const state = randomBytes(6).toString('base64url'); // 8 znaků
+  await secretRef(uid).set({ state, stateAt: Date.now() }, { merge: true });
+  const q = new URLSearchParams({ response_type: 'code', client_id: WHOOP_CLIENT_ID.value(), redirect_uri: WHOOP_REDIRECT, scope: WHOOP_SCOPES, state });
+  return { url: WHOOP_OAUTH + '/auth?' + q };
+});
+
+function callbackPage(res, ok, text) {
+  res.status(ok ? 200 : 400).set('Content-Type', 'text/html; charset=utf-8').send(`<!DOCTYPE html><html lang="cs"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>Tracker – Whoop</title>
+<style>body{margin:0;padding:48px 24px;background:#000;color:#fff;font:17px/1.4 -apple-system,system-ui,sans-serif}h1{font-size:22px;font-weight:600}p{color:#A1A1A6}a{color:#2997FF}</style>
+</head><body><h1>${ok ? 'Whoop je připojený' : 'Připojení se nepovedlo'}</h1><p>${text}</p><p><a href="${PUSH_SUBJECT}">Zpět do Trackeru</a></p></body></html>`);
+}
+
+export const whoopCallback = onRequest({ secrets: WHOOP_SECRETS }, async (req, res) => {
+  const uid = OWNER_UID.value();
+  const { code, state, error } = req.query;
+  if (error) return callbackPage(res, false, 'Whoop vrátil chybu: ' + String(error).replace(/[<>&"]/g, ''));
+  const snap = await secretRef(uid).get();
+  const s = snap.exists ? snap.data() : {};
+  if (!code || !state || state !== s.state || Date.now() - (s.stateAt || 0) > 10 * 60e3) {
+    return callbackPage(res, false, 'Odkaz vypršel. Zkus to znovu z Nastavení v Trackeru.');
+  }
+  try {
+    const t = await tokenRequest({ grant_type: 'authorization_code', code: String(code), redirect_uri: WHOOP_REDIRECT });
+    await secretRef(uid).set({ ...t, state: null, stateAt: null }, { merge: true });
+    await whoopMetaRef(uid).set({ connected: true, connectedAt: Date.now(), error: null }, { merge: true });
+  } catch (err) {
+    logger.error('Whoop OAuth selhal', { message: err.message });
+    return callbackPage(res, false, 'Whoop nevydal přístup. Zkus to znovu z Nastavení v Trackeru.');
+  }
+  try { await syncWhoop(uid); } catch (e) {}
+  callbackPage(res, true, 'Data se teď budou stahovat sama. Tuhle stránku můžeš zavřít.');
+});
+
+export const whoopDisconnect = onCall({ secrets: WHOOP_SECRETS }, async req => {
+  const uid = requireOwner(req);
+  try {
+    const token = await whoopToken(uid);
+    if (token) await fetch(WHOOP_API + '/v2/user/access', { method: 'DELETE', headers: { Authorization: 'Bearer ' + token } });
+  } catch (err) {
+    logger.warn('Whoop revoke selhal', { message: err.message });
+  }
+  await secretRef(uid).delete();
+  await whoopMetaRef(uid).set({ connected: false, error: null }, { merge: true });
+  return { ok: true };
+});
+
+// Stažení na žádost appky (při otevření); stažená data zůstanou i po odpojení
+export const whoopSync = onCall({ secrets: WHOOP_SECRETS }, async req => {
+  const uid = requireOwner(req);
+  const meta = (await whoopMetaRef(uid).get()).data() || {};
+  if (!meta.connected) return { ok: false };
+  if (Date.now() - (meta.lastSync || 0) < 2 * 60e3) return { ok: true };
+  try {
+    await syncWhoop(uid);
+  } catch (err) {
+    throw new HttpsError('unavailable', 'Whoop teď neodpovídá, zkusím to později.');
+  }
+  return { ok: true };
+});
+
+// Webhook: sleep, recovery a workout hned po zpracování ve Whoopu. Po spánku přijde ranní notifikace.
+export const whoopWebhook = onRequest({ secrets: [...WHOOP_SECRETS, VAPID_PRIVATE_KEY] }, async (req, res) => {
+  if (req.method !== 'POST' || !whoopSignatureOk(WHOOP_CLIENT_SECRET.value(), req.get('X-WHOOP-Signature-Timestamp'), req.rawBody, req.get('X-WHOOP-Signature'))) {
+    res.status(401).send('bad signature');
+    return;
+  }
+  const uid = OWNER_UID.value();
+  const type = String((req.body && req.body.type) || '');
+  let today = null;
+  try {
+    if (type.endsWith('.updated') || type.endsWith('.deleted')) today = await syncWhoop(uid);
+  } catch (err) {
+    res.status(500).send('sync failed'); // Whoop to zkusí znovu
+    return;
+  }
+  if (type === 'sleep.updated' && today && today.sleepMin != null) {
+    const root = rootRef(uid);
+    const metaRef = root.collection('meta').doc('notify');
+    const now = Date.now();
+    const { key } = pragueNow(new Date(now));
+    const [metaSnap, daySnap, tasksSnap] = await Promise.all([
+      metaRef.get(), root.collection('days').doc(key).get(), root.collection('tasks').where('done', '==', false).get()
+    ]);
+    const msg = wakeNotification({ now, meta: metaSnap.data(), day: daySnap.data(), tasks: tasksSnap.docs.map(d => d.data()), sleepMin: today.sleepMin });
+    if (msg) {
+      await metaRef.set({ morningSent: key }, { merge: true });
+      setupVapid();
+      logger.info('Notifikace po spánku', { sent: await sendToAll(uid, msg) });
+    }
+  }
+  res.status(204).send('');
+});
+
+// Záloha každou hodinu 6–23 h: kroky a strain webhook nemají
+export const whoopTick = onSchedule({ schedule: '5 6-23 * * *', timeZone: 'Europe/Prague', secrets: WHOOP_SECRETS }, async () => {
+  const uid = OWNER_UID.value();
+  const meta = (await whoopMetaRef(uid).get()).data() || {};
+  if (!meta.connected) return;
+  await syncWhoop(uid).catch(() => {});
 });

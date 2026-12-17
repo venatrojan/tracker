@@ -66,7 +66,11 @@ Platí, dokud je Václav nezmění. Při změně uprav i tenhle seznam.
 - Štítky místo (Praha, Liberec, cesta), partner a zkouškové se přenášejí do dalších dnů, dokud se nezmění.
 - Spodní lišta Dnešek | Úkoly | Check-in, Nastavení je podobrazovka z ikonky vpravo nahoře na Dnešku.
 - Pocit 1–10 (`moodScale: 10`, starší 1–5 přepočítá `migrateMood`). Notifikace otevírá `?go=mood`.
-- Whoop se ukládá ke dni jako `whoop: { recovery, sleepMin, strain, steps }`, dlaždice a checklist ho čtou, až bude.
+- Whoop: data zapisují jen funkce do `tracker/{uid}/whoop/{datum}` (`recovery, hrv, rhr, sleepMin, sleepPerf, sleepEff, strain, steps,
+  workouts[]`), appka je čte přes `whoopFor(datum)`. Spánek a recovery patří ke dni probuzení, strain a kroky k cyklu
+  (začátek + 12 h), tréninky ke dni začátku. Tokeny v `trackerSecrets/{uid}` (žádné pravidlo, čtou jen funkce), stav v `meta/whoop`.
+- Check-in se ptá na tréninky z Whoopu delší než `activityMin`, kratší uloží jako „jiné“. Smazaná aktivita z Whoopu
+  se zapíše do `days.whoopSkip` a už se nenabídne.
 - Kávový deník: čte se `users/{uid}` → `coffees[].brews[].createdAt`, snímek se uloží ke dni při check-inu.
 
 **Cloud Functions** (`functions/`)
@@ -78,7 +82,9 @@ Platí, dokud je Václav nezmění. Při změně uprav i tenhle seznam.
 - Notifikace: web-push s VAPID, `notifyTick` každých 15 min (Europe/Prague). Ráno jen bez vyplněného pocitu nebo s nehotovými úkoly do dneška,
   večer jen bez uloženého check-inu, „Připomenout za hodinu“ přes `meta/notify.snoozeUntil`.
 - `sw.js` jen pro push a kliknutí na notifikaci, nic necachuje (aktualizace řeší `version.json`).
-- Tajemství: `ANTHROPIC_API_KEY`, `VAPID_PRIVATE_KEY` (později `WHOOP_CLIENT_ID`, `WHOOP_CLIENT_SECRET`);
+- Whoop: OAuth (`whoopAuthUrl`, `whoopCallback`), stahování posledních dní přes `whoopSync` (při otevření appky, max. 1× za 10 min),
+  `whoopWebhook` (podpis HMAC, po spánku ranní notifikace) a `whoopTick` každou hodinu 6–23 h kvůli krokům.
+- Tajemství: `ANTHROPIC_API_KEY`, `VAPID_PRIVATE_KEY`, `WHOOP_CLIENT_ID`, `WHOOP_CLIENT_SECRET`;
   parametry `OWNER_UID`, `VAPID_PUBLIC_KEY`.
 - Testy logiky: `cd functions && npm test`.
 

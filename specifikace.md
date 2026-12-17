@@ -163,10 +163,10 @@ Firestore, jeden uživatel. Klíčem denního záznamu je datum `YYYY-MM-DD`.
 
 | Kolekce | Obsah |
 | --- | --- |
-| `days/{datum}` | ranní pocit 1–10 (`moodScale: 10`), data z Whoopu (`whoop`: recovery, sleepMin, strain, steps), suplementy ráno/večer, kofein (počet, poslední čas), alkohol, štítky, screen time (sociální sítě, celkem, všechna vytažená čísla, bez obrázku), kofein jinde (časy) |
+| `days/{datum}` | ranní pocit 1–10 (`moodScale: 10`), suplementy ráno/večer, kofein (počet, poslední čas), alkohol, štítky, screen time (sociální sítě, celkem, všechna vytažená čísla, bez obrázku), kofein jinde (časy) |
 | `activities/{id}` | datum, odkaz na Whoop workout (nebo ruční), typ, náročnost 1–10, poznámka; u zápasu soutěž, soupeř, doma/venku, výsledek, minuty, inkasované góly, hodnocení, pocit; u posilovny délka, celkem kg a cviky ze screenshotů (série i na čas, rozcvička jako jeden řádek) |
 | `tasks/{id}` | název, termín (datum), hotovo, kdy odškrtnuto |
-| `whoop/{datum}` | stažená data: recovery, HRV, klidový tep, spánek, strain, kroky (kopie kvůli rychlým statistikám) |
+| `whoop/{datum}` | stažená data (zapisují jen Cloud Functions): recovery, HRV, klidový tep, spánek (min, výkon, efektivita), strain, kroky, tréninky (čas, délka, sport, strain, tep) |
 | `weeks/{rok-týden}` | posilovna (počet), 1–3 vlastní cíle se stavem splněno / částečně / ne, AI shrnutí |
 | `settings` | cíle a limity, seznam štítků, čas notifikací |
 
@@ -190,9 +190,9 @@ K 1. 1. musí běžet všechno, co sbírá data. Přehledy mohou přijít v ledn
 **Fáze 2 – Whoop a AI (Vánoce až 31. 12.)**
 
 - [x] Přechod na tarif Blaze s upozorněním na rozpočet
-- [ ] Registrace aplikace na Whoop Developer Platform, OAuth v Cloud Functions
-- [ ] Stahování recovery, spánku, cyklů (kroky) a tréninků, automatické odškrtávání
-- [ ] Check-in se ptá na tréninky z Whoopu
+- [ ] Registrace aplikace na Whoop Developer Platform, OAuth v Cloud Functions (kód hotový, čeká na ověření s náramkem)
+- [ ] Stahování recovery, spánku, cyklů (kroky) a tréninků, automatické odškrtávání (kód hotový, čeká na ověření s náramkem)
+- [ ] Check-in se ptá na tréninky z Whoopu (kód hotový, čeká na ověření s náramkem)
 - [x] AI čtení screenshotů (screen time, TrainHeroic) s potvrzením
 - [x] Notifikace ráno a večer
 - [ ] Ověření: 2–3 dny reálného používání na telefonu před 1. 1.

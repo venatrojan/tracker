@@ -162,6 +162,7 @@ ACTIONS.afSave = () => {
   const a = currentRoute().draft;
   const rec = { id: a.id, date: a.date, type: a.type, source: a.source || 'manual', createdAt: a.createdAt, start: a.start || '', end: a.end || '' };
   if (a.whoopId) rec.whoopId = a.whoopId;
+  if (a.strain !== undefined) rec.strain = a.strain;
   if (a.type !== 'football_match') rec.intensity = a.intensity || null;
   if (a.type !== 'gym') rec.note = (a.note || '').trim();
   if (a.type === 'other') rec.name = (a.name || '').trim();

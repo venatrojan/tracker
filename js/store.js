@@ -42,12 +42,13 @@ const store = {
   days: {},          // 'YYYY-MM-DD' -> záznam dne
   activities: {},    // id -> aktivita
   tasks: {},         // id -> úkol { title, due: 'YYYY-MM-DD', done, doneAt }
+  whoop: {},         // 'YYYY-MM-DD' -> data z Whoopu (zapisují jen Cloud Functions, appka je jen čte)
   settings: clone(DEFAULT_SETTINGS),
   settingsUpdatedAt: 0,
   dirty: {}          // změny udělané bez přihlášení: 'days/x' -> true | 'activities/x' -> 'delete' | 'settings' -> true
 };
 
-const sync = { user: null, status: 'local', error: '', coffees: null, coffeesAt: 0, unsubs: [] };
+const sync = { user: null, status: 'local', error: '', coffees: null, coffeesAt: 0, unsubs: [], whoopMeta: null, whoopAsked: 0 };
 
 function mergeSettings(s) {
   const out = clone(DEFAULT_SETTINGS);
@@ -66,6 +67,7 @@ function loadLocal() {
     store.days = raw.days || {};
     store.activities = raw.activities || {};
     store.tasks = raw.tasks || {};
+    store.whoop = raw.whoop || {};
     store.settings = mergeSettings(raw.settings);
     store.settingsUpdatedAt = raw.settingsUpdatedAt || 0;
     store.dirty = raw.dirty || {};
@@ -177,6 +179,21 @@ function setTag(key, tag, value) {
   updateDay(key, { tags: { ...effectiveTags(key), [tag]: value } });
 }
 
+// ---- Whoop ----
+// Data ke dni: { recovery, hrv, rhr, sleepMin, sleepPerf, sleepEff, strain, steps, workouts[] }, null = nic
+function whoopFor(key) {
+  return store.whoop[key] || null;
+}
+
+// Stažení z Whoopu při otevření appky, nejvýš jednou za 10 minut (jinak webhooky a hodinová záloha)
+function maybeSyncWhoop() {
+  const m = sync.whoopMeta;
+  if (!m || !m.connected || !cloudReady()) return;
+  if (Date.now() - (m.lastSync || 0) < 10 * 60e3 || Date.now() - sync.whoopAsked < 10 * 60e3) return;
+  sync.whoopAsked = Date.now();
+  callFn('whoopSync').catch(e => console.error('Whoop sync:', e));
+}
+
 // ---- Aktivity ----
 function activitiesFor(key) {
   return Object.values(store.activities)
@@ -194,6 +211,9 @@ function saveActivity(a) {
 }
 
 function deleteActivity(id) {
+  // smazaný trénink z Whoopu se už znovu nenabídne
+  const a = store.activities[id];
+  if (a && a.whoopId) updateDay(a.date, { whoopSkip: [...(getDay(a.date).whoopSkip || []), a.whoopId] });
   delete store.activities[id];
   saveLocal();
   cloudWrite('activities/' + id, null);
@@ -336,6 +356,7 @@ if (fbAuth && fbDb) {
     sync.user = user || null;
     sync.coffees = null;
     sync.coffeesAt = 0;
+    sync.whoopMeta = null;
     sync.error = '';
     if (!user) {
       sync.status = 'local';
@@ -349,6 +370,12 @@ if (fbAuth && fbDb) {
     sync.unsubs.push(root.collection('days').onSnapshot(s => applySnapshot('days', s), onSyncError));
     sync.unsubs.push(root.collection('activities').onSnapshot(s => applySnapshot('activities', s), onSyncError));
     sync.unsubs.push(root.collection('tasks').onSnapshot(s => applySnapshot('tasks', s), onSyncError));
+    sync.unsubs.push(root.collection('whoop').onSnapshot(s => applySnapshot('whoop', s), onSyncError));
+    sync.unsubs.push(root.collection('meta').doc('whoop').onSnapshot(snap => {
+      sync.whoopMeta = snap.exists ? snap.data() : null;
+      maybeSyncWhoop();
+      notifyChange('remote');
+    }, onSyncError));
     sync.unsubs.push(root.onSnapshot(snap => {
       const r = snap.exists ? snap.data() : null;
       if (r && (r.settingsUpdatedAt || 0) > store.settingsUpdatedAt) {

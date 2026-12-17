@@ -93,9 +93,19 @@ jen když není uložený check-in. V check-inu jde dát „Připomenout za hodi
     - Scopes: `read:recovery`, `read:cycles`, `read:sleep`, `read:workout`, `offline`
     - Redirect URL: `https://europe-west1-kavovy-denik-b303c.cloudfunctions.net/whoopCallback`
     - Privacy policy: `https://venatrojan.github.io/tracker/`
-    - Webhook URL zatím nech prázdné, doplníme s napojením.
-15. Client ID a Client Secret ulož stejně jako v kroku 9 (až napojení postavíme):
+    - Webhook URL: `https://europe-west1-kavovy-denik-b303c.cloudfunctions.net/whoopWebhook`, verze webhooků **v2**.
+15. Client ID a Client Secret ulož stejně jako v kroku 9:
     ```bash
     firebase functions:secrets:set WHOOP_CLIENT_ID
     firebase functions:secrets:set WHOOP_CLIENT_SECRET
     ```
+16. Nasaď funkce (přibudou `whoopAuthUrl`, `whoopCallback`, `whoopSync`, `whoopWebhook`, `whoopTick`, `whoopDisconnect`):
+    ```bash
+    cd tracker && git pull && firebase deploy --only functions:tracker
+    ```
+    Kdyby Google chtěl povolit veřejný přístup k `whoopCallback` a `whoopWebhook`, potvrď (Whoop je volá zvenku,
+    webhook ověřuje podpis a callback jednorázový kód).
+17. Na iPhonu: Tracker → Nastavení → **Whoop** → Připojit Whoop → přihlásit se a povolit. Ukáže se
+    „Whoop je připojený“, stránku zavři. V Nastavení pak má být „Připojeno. Naposledy staženo …“.
+18. Druhý den ráno zkontroluj: dlaždice Recovery, Spánek, Strain na Dnešku, kroky a spánek v checklistu,
+    ranní notifikace hned po probuzení a večer v check-inu otázka na trénink.
