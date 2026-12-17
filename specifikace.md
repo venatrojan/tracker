@@ -45,9 +45,11 @@ Whoop data jsou navázaná na fyziologické cykly (od spánku ke spánku), ne na
 
 Ruční vstup je jen ráno (pocit) a večer (check-in). Všechno ostatní se doplní samo nebo se odškrtne mimochodem během dne.
 
-1. **Ráno, hned po probuzení:** notifikace „Jak se cítíš?“ hned po zpracování spánku ve Whoopu (webhook, záložně v 9:00) a jedno ťuknutí 1–5. Zadat dřív, než se podíváš na recovery ve Whoopu.
-   - Volitelně „hlavní věc dne“: jedna věta.
-2. **Během dne:** obrazovka Dnešek ukazuje recovery, spánek, kroky a checklist. Suplementy (ranní i večerní) se odškrtnou kdykoliv, třeba po snídani.
+1. **Ráno, hned po probuzení:** notifikace „Jak se cítíš?“ hned po zpracování spánku ve Whoopu (webhook, záložně v 9:00) a jedno ťuknutí 1–10. Zadat dřív, než se podíváš na recovery ve Whoopu.
+   - Na iPhonu webová notifikace neumí tlačítka, takže klepnutí otevře rovnou výběr 1–10 přes celou obrazovku.
+   - Ve stejné notifikaci jsou nehotové úkoly s termínem do dneška („Dnes: …“). Když je pocit vyplněný a úkoly zbývají, přijde jen „Dnešní úkoly“.
+   - Vyplněný pocit z Dneška zmizí, změnit jde ve večerním check-inu.
+2. **Během dne:** obrazovka Dnešek ukazuje nahoře recovery, spánek a strain z Whoopu (do napojení schované), úkoly na dnes a checklist. Suplementy (ranní i večerní) se odškrtnou kdykoliv, třeba po snídani.
 3. **Večer ve 22:00:** notifikace na check-in s možností odložit o hodinu, viz samostatná sekce. Ptá se jen na to, co ještě chybí: neodškrtnuté suplementy, nepojmenované aktivity, screenshot screen time a změněné štítky.
 4. **Neděle večer:** ve 22:00 se check-in rozšíří o týdenní přehled: vyhodnocení cílů, průměry, krátké AI shrnutí a 1–3 vlastní cíle na příští týden.
 
@@ -55,7 +57,7 @@ Nevyplněný den jde doplnit 2 dny zpětně. Potom se uzavře jako „bez zázna
 
 ## Denní checklist a týdenní cíle
 
-Denní checklist má šest položek: tři se odškrtnou samy a jedna je volitelná. Cíle a limity jdou změnit v nastavení bez úprav kódu.
+Denní checklist má pět položek: tři se odškrtnou samy (nedají se odkliknout, vpravo je naměřená hodnota), dvě ťuknutím. Cíle a limity jdou změnit v nastavení bez úprav kódu.
 
 | Položka | Jak se splní | Výchozí hodnota |
 | --- | --- | --- |
@@ -64,12 +66,21 @@ Denní checklist má šest položek: tři se odškrtnou samy a jedna je voliteln
 | Spánek | automaticky z Whoopu | aspoň 8 h |
 | Ranní suplementy | ťuknutí kdykoliv během dne | — |
 | Večerní suplementy | ťuknutí nebo ve večerním check-inu | — |
-| Hlavní věc dne | volitelná, ráno napsat, večer odškrtnout | — |
 
 Týdenní cíle (počítají se Po–Ne, bez denního tlaku):
 
 - Posilovna 3× týdně (z check-inu, typ aktivity = posilovna).
 - 1–3 vlastní cíle, které zadáš v neděli večer (třeba dopsat kapitolu 3.1 bakalářky). Nic není přednastavené. Odškrtávají se kdykoliv během týdne, neodškrtnuté se v neděli vyhodnotí jako splněno / částečně / ne.
+
+## Úkoly
+
+Místo „hlavní věci dne“ je jeden seznam úkolů (záložka Úkoly ve spodní liště: Dnešek | Úkoly | Check-in).
+
+- Úkol má název a termín, jen datum bez času a bez opakování. Termín se vybírá čipy Dnes, Zítra, Neděle a Datum.
+- Na Dnešku jsou úkoly na dnes a po termínu, rychlé přidání ukládá úkol na dnes.
+- Nesplněný úkol zůstává, dokud se neodškrtne nebo nesmaže. Odškrtnutý je přeškrtnutý do konce dne, pak jen ve sbalených Hotových.
+- Na záložce Úkoly jsou skupiny Po termínu, Dnes, Zítra, Tento týden (do neděle) a Později. Klepnutí na úkol otevře úpravu a smazání.
+- Ráno v den termínu přijde připomínka, jen když úkol ještě není hotový.
 
 Tréninky nejsou denní cíl. Zaznamenají se automaticky přes Whoop a check-in a vstupují do statistik spánku a recovery.
 
@@ -91,7 +102,8 @@ Potom check-in pokračuje:
 3. Alkohol: počet kusů podle typu.
 4. Screenshot screen time. Stačí jeden souhrnný za iPhone i iPad. Obrázek se neukládá, jen všechna vytažená a potvrzená čísla.
 5. Štítky: zobrazí se včerejší stav, ťuká se jen na změny.
-6. Hlavní věc dne: splněno ano/ne.
+
+Úplně první otázka check-inu je ranní pocit 1–10. Když je vyplněný, ukáže se jako hotová odpověď a jde změnit.
 
 Kratší aktivity se uloží jako „jiné“ bez ptaní. Aktivita, kterou Whoop nezachytil, jde přidat ručně tlačítkem „+ aktivita“.
 
@@ -138,7 +150,7 @@ Přehledy odpovídají na konkrétní otázky. Grafy jen pro efekt se nedělají
 - **Sezóna brankáře:** po sezónách (jaro 2026/27, podzim 2027/28), filtr podle soutěže, seznam zápasů, minuty, čistá konta, inkasované góly, vývoj vlastního hodnocení, recovery a spánek před zápasem.
 - **Posilovna:** počet tréninků, vývoj vah u hlavních cviků z TrainHeroicu.
 - **Spánek a štítky:** pro každý štítek rozdíl v spánku a recovery (s štítkem vs. bez), s počtem pozorování a intervalem spolehlivosti. Později regrese s více faktory najednou.
-- **Pocit vs. Whoop:** jak ranní pocit 1–5 sedí s recovery.
+- **Pocit vs. Whoop:** jak ranní pocit 1–10 sedí s recovery (pocity do 17. 12. 2026 byly 1–5, přepočítané ×2).
 - **Rok v kostce (prosinec 2027):** vlastní „Wrapped“ se shrnutím od AI.
 
 Korelace se zobrazují až od rozumného počtu pozorování (návrh: aspoň 10 nocí s štítkem i bez něj).
@@ -149,13 +161,16 @@ Firestore, jeden uživatel. Klíčem denního záznamu je datum `YYYY-MM-DD`.
 
 | Kolekce | Obsah |
 | --- | --- |
-| `days/{datum}` | ranní pocit, hlavní věc dne + splněno, suplementy ráno/večer, kofein (počet, poslední čas), alkohol, štítky, screen time (sociální sítě, celkem, všechna vytažená čísla, bez obrázku), kofein jinde (časy) |
+| `days/{datum}` | ranní pocit 1–10 (`moodScale: 10`), data z Whoopu (`whoop`: recovery, sleepMin, strain, steps), suplementy ráno/večer, kofein (počet, poslední čas), alkohol, štítky, screen time (sociální sítě, celkem, všechna vytažená čísla, bez obrázku), kofein jinde (časy) |
 | `activities/{id}` | datum, odkaz na Whoop workout (nebo ruční), typ, náročnost 1–10, poznámka; u zápasu soutěž, soupeř, doma/venku, výsledek, minuty, inkasované góly, hodnocení, pocit; u posilovny délka, celkem kg a cviky ze screenshotů (série i na čas, rozcvička jako jeden řádek) |
+| `tasks/{id}` | název, termín (datum), hotovo, kdy odškrtnuto |
 | `whoop/{datum}` | stažená data: recovery, HRV, klidový tep, spánek, strain, kroky (kopie kvůli rychlým statistikám) |
 | `weeks/{rok-týden}` | posilovna (počet), 1–3 vlastní cíle se stavem splněno / částečně / ne, AI shrnutí |
 | `settings` | cíle a limity, seznam štítků, čas notifikací |
 
 Export všech dat do CSV z nastavení, aby šla analyzovat i v R nebo Pythonu.
+
+Nastavení se otevírá ikonkou vpravo nahoře na Dnešku, sekce jsou rozbalovací: Cíle a limity, Notifikace, Vlastní štítky, Účet. V Účtu jde smazat dny, aktivity a úkoly do zvoleného dne včetně (předvyplněno 31. 12. 2026), nastavení a Kávový deník zůstanou.
 
 ## Plán stavby a priority do 1. 1.
 
@@ -165,6 +180,7 @@ K 1. 1. musí běžet všechno, co sbírá data. Přehledy mohou přijít v ledn
 
 - [x] Repozitář, Firebase projekt, přihlášení, PWA na ploše iPhonu
 - [x] Obrazovka Dnešek: checklist, ranní pocit, hlavní věc dne
+- [x] Úpravy 17. 12.: úkoly s termínem místo hlavní věci dne, pocit 1–10 z notifikace, Whoop dlaždice, nastavení pod ikonkou, smazání dat do dne
 - [x] Večerní check-in bez Whoopu: ruční aktivity, suplementy, kofein, alkohol, štítky s přenášením
 - [x] Nastavení cílů a štítků
 

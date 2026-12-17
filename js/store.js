@@ -1,7 +1,7 @@
 'use strict';
 
 // ==================== Data: localStorage + Firestore ====================
-// Data trackeru leží pod tracker/{uid}: podkolekce days, activities; nastavení v samotném dokumentu.
+// Data trackeru leží pod tracker/{uid}: podkolekce days, activities, tasks; nastavení v samotném dokumentu.
 // Kávový deník (users/{uid}) se jen čte, nikdy se do něj nezapisuje.
 
 const firebaseConfig = {
@@ -41,6 +41,7 @@ const CARRY_TAGS = { place: 'praha', partner: 'sam', exam: false };
 const store = {
   days: {},          // 'YYYY-MM-DD' -> záznam dne
   activities: {},    // id -> aktivita
+  tasks: {},         // id -> úkol { title, due: 'YYYY-MM-DD', done, doneAt }
   settings: clone(DEFAULT_SETTINGS),
   settingsUpdatedAt: 0,
   dirty: {}          // změny udělané bez přihlášení: 'days/x' -> true | 'activities/x' -> 'delete' | 'settings' -> true
@@ -64,6 +65,7 @@ function loadLocal() {
     if (!raw) return;
     store.days = raw.days || {};
     store.activities = raw.activities || {};
+    store.tasks = raw.tasks || {};
     store.settings = mergeSettings(raw.settings);
     store.settingsUpdatedAt = raw.settingsUpdatedAt || 0;
     store.dirty = raw.dirty || {};
@@ -151,6 +153,13 @@ function updateDay(key, patch) {
   return d;
 }
 
+// Pocit byl do 17. 12. 2026 na škále 1–5, teď 1–10: staré hodnoty ×2 (jednou, značka moodScale)
+function migrateMood() {
+  Object.values(store.days).forEach(d => {
+    if (d.mood && d.moodScale !== 10) updateDay(d.date, { mood: Math.min(10, d.mood * 2), moodScale: 10 });
+  });
+}
+
 // Štítky dne včetně přenesených z posledního dne, kde byly nastavené
 function effectiveTags(key) {
   const out = { ...(getDay(key).tags || {}) };
@@ -195,6 +204,57 @@ function gymCountInWeek(key) {
   const start = weekStartKey(key);
   const end = addDays(start, 6);
   return Object.values(store.activities).filter(a => a.type === 'gym' && a.date >= start && a.date <= end).length;
+}
+
+// ---- Úkoly ----
+// Hotový úkol je vidět do konce dne, kdy se odškrtl, pak jen v Hotových
+function taskDoneDay(t) { return t.done && t.doneAt ? dayKeyOf(new Date(t.doneAt)) : null; }
+
+function saveTask(t) {
+  const rec = { ...t, id: t.id || newId(), updatedAt: Date.now() };
+  if (!rec.createdAt) rec.createdAt = Date.now();
+  store.tasks[rec.id] = rec;
+  saveLocal();
+  cloudWrite('tasks/' + rec.id, rec);
+  return rec;
+}
+
+function toggleTask(id) {
+  const t = store.tasks[id];
+  if (t) saveTask({ ...t, done: !t.done, doneAt: t.done ? null : Date.now() });
+}
+
+function deleteTask(id) {
+  delete store.tasks[id];
+  saveLocal();
+  cloudWrite('tasks/' + id, null);
+}
+
+// Úkoly na Dnešek: nehotové s termínem do dneška a dnes odškrtnuté
+function tasksForToday() {
+  const t = todayKey();
+  return Object.values(store.tasks)
+    .filter(x => (!x.done && x.due <= t) || taskDoneDay(x) === t)
+    .sort((a, b) => a.due.localeCompare(b.due) || (a.createdAt || 0) - (b.createdAt || 0));
+}
+
+// ---- Smazání dat do zvoleného dne včetně (nastavení a Kávový deník zůstávají) ----
+function dataUpTo(key) {
+  return {
+    days: Object.keys(store.days).filter(k => k <= key),
+    activities: Object.keys(store.activities).filter(id => store.activities[id].date <= key),
+    tasks: Object.keys(store.tasks).filter(id => store.tasks[id].due <= key)
+  };
+}
+
+function deleteDataUpTo(key) {
+  const d = dataUpTo(key);
+  Object.keys(d).forEach(col => d[col].forEach(id => {
+    delete store[col][id];
+    cloudWrite(col + '/' + id, null);
+  }));
+  saveLocal();
+  return d;
 }
 
 // ---- Nastavení ----
@@ -263,6 +323,7 @@ function applySnapshot(col, snap) {
   });
   if (!snap.metadata.fromCache && sync.status !== 'error') sync.status = 'synced';
   if (changed) saveLocal();
+  if (changed && col === 'days') migrateMood();
   notifyChange(changed ? 'remote' : 'sync');
 }
 
@@ -287,6 +348,7 @@ if (fbAuth && fbDb) {
     const root = rootRef();
     sync.unsubs.push(root.collection('days').onSnapshot(s => applySnapshot('days', s), onSyncError));
     sync.unsubs.push(root.collection('activities').onSnapshot(s => applySnapshot('activities', s), onSyncError));
+    sync.unsubs.push(root.collection('tasks').onSnapshot(s => applySnapshot('tasks', s), onSyncError));
     sync.unsubs.push(root.onSnapshot(snap => {
       const r = snap.exists ? snap.data() : null;
       if (r && (r.settingsUpdatedAt || 0) > store.settingsUpdatedAt) {

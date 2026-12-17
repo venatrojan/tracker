@@ -185,19 +185,23 @@ export const sendTestPush = onCall({ secrets: [VAPID_PRIVATE_KEY] }, async req =
   return { sent };
 });
 
-// Každých 15 minut: ranní pocit, večerní check-in, odložená připomínka
+// Každých 15 minut: ranní pocit a úkoly, večerní check-in, odložená připomínka
 export const notifyTick = onSchedule({ schedule: 'every 15 minutes', timeZone: 'Europe/Prague', secrets: [VAPID_PRIVATE_KEY] }, async () => {
   const uid = OWNER_UID.value();
   const root = rootRef(uid);
   const now = Date.now();
   const { key } = pragueNow(new Date(now));
   const metaRef = root.collection('meta').doc('notify');
-  const [rootSnap, metaSnap, daySnap] = await Promise.all([root.get(), metaRef.get(), root.collection('days').doc(key).get()]);
+  const [rootSnap, metaSnap, daySnap, tasksSnap] = await Promise.all([
+    root.get(), metaRef.get(), root.collection('days').doc(key).get(),
+    root.collection('tasks').where('done', '==', false).get()
+  ]);
   const { send, patch } = decideNotifications({
     now,
     settings: rootSnap.exists ? rootSnap.data().settings : null,
     meta: metaSnap.exists ? metaSnap.data() : null,
-    day: daySnap.exists ? daySnap.data() : null
+    day: daySnap.exists ? daySnap.data() : null,
+    tasks: tasksSnap.docs.map(doc => doc.data())
   });
   if (Object.keys(patch).length) await metaRef.set(patch, { merge: true });
   if (!send.length) return;

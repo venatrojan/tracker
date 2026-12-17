@@ -39,13 +39,23 @@ export function pragueNow(date) {
 }
 
 export const MESSAGES = {
-  morning: { title: 'Jak se cítíš?', body: 'Ťukni 1–5, než se podíváš do Whoopu.', url: './?go=today', tag: 'morning' },
+  morning: { title: 'Jak se cítíš?', body: 'Ťukni 1–10, než se podíváš do Whoopu.', url: './?go=mood', tag: 'morning' },
   evening: { title: 'Večerní check-in', body: 'Zabere minutu.', url: './?go=checkin', tag: 'evening' }
 };
 
-// Rozhodne, které notifikace teď poslat. meta = stav posílání, day = dnešní záznam.
-// Vrací { send: [zprávy], patch: změny meta }.
-export function decideNotifications({ now, settings, meta, day }) {
+// Ranní zpráva: pocit (když chybí) a nehotové úkoly s termínem do dneška; null = nic posílat
+export function morningMessage(day, tasks, key) {
+  const due = (tasks || []).filter(t => !t.done && t.due && t.due <= key).map(t => t.title);
+  const needMood = !(day && day.mood);
+  if (!needMood && !due.length) return null;
+  const list = due.length ? 'Dnes: ' + due.join(', ') : '';
+  if (needMood) return { ...MESSAGES.morning, body: MESSAGES.morning.body + (list ? ' ' + list : '') };
+  return { title: 'Dnešní úkoly', body: due.join(', '), url: './?go=today', tag: 'morning' };
+}
+
+// Rozhodne, které notifikace teď poslat. meta = stav posílání, day = dnešní záznam,
+// tasks = nehotové úkoly. Vrací { send: [zprávy], patch: změny meta }.
+export function decideNotifications({ now, settings, meta, day, tasks }) {
   const { key, hhmm } = pragueNow(new Date(now));
   const notify = (settings && settings.notify) || {};
   const morning = notify.morning || '09:00';
@@ -55,8 +65,9 @@ export function decideNotifications({ now, settings, meta, day }) {
   const send = [];
   const patch = {};
 
-  if (hhmm >= morning && hhmm < '12:00' && m.morningSent !== key && !d.mood) {
-    send.push(MESSAGES.morning);
+  const morningMsg = morningMessage(d, tasks, key);
+  if (hhmm >= morning && hhmm < '12:00' && m.morningSent !== key && morningMsg) {
+    send.push(morningMsg);
     patch.morningSent = key;
   }
 

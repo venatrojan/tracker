@@ -55,13 +55,16 @@ Platí, dokud je Václav nezmění. Při změně uprav i tenhle seznam.
 - Bez build kroku: klasické skripty v pevném pořadí (`util`, `store`, `cloud`, `app`, `views/*`, `main`),
   globální funkce, obrazovky v registru `VIEWS`, akce přes `data-act` a `ACTIONS`.
 - Firebase compat SDK 10.12.5, přihlášení e-mailem a heslem (stejný účet jako Kávový deník), offline persistence.
-- Data pod `tracker/{uid}`: podkolekce `days/{RRRR-MM-DD}`, `activities/{id}`, `push/{id}`, `meta/notify`,
+- Data pod `tracker/{uid}`: podkolekce `days/{RRRR-MM-DD}`, `activities/{id}`, `tasks/{id}`, `push/{id}`, `meta/notify`,
   `meta/ai`; nastavení v kořenovém dokumentu (`settings`, `settingsUpdatedAt`).
 - Firestore pravidla (přidal Václav): `match /tracker/{uid}/{document=**} { allow read, write: if request.auth != null && request.auth.uid == uid; }`
 - Nejdřív lokálně (`localStorage` `tracker_data_v1`), zápisy bez přihlášení čekají ve frontě a po přihlášení
   se odešlou. Při konfliktu vyhrává vyšší `updatedAt`.
 - Den začíná ve 4:00 (`DAY_START_HOUR`). Zpětně jde vyplnit 2 dny (Předevčírem, Včera, Dnes).
 - Štítky místo (Praha, Liberec, cesta), partner a zkouškové se přenášejí do dalších dnů, dokud se nezmění.
+- Spodní lišta Dnešek | Úkoly | Check-in, Nastavení je podobrazovka z ikonky vpravo nahoře na Dnešku.
+- Pocit 1–10 (`moodScale: 10`, starší 1–5 přepočítá `migrateMood`). Notifikace otevírá `?go=mood`.
+- Whoop se ukládá ke dni jako `whoop: { recovery, sleepMin, strain, steps }`, dlaždice a checklist ho čtou, až bude.
 - Kávový deník: čte se `users/{uid}` → `coffees[].brews[].createdAt`, snímek se uloží ke dni při check-inu.
 
 **Cloud Functions** (`functions/`)
@@ -70,7 +73,7 @@ Platí, dokud je Václav nezmění. Při změně uprav i tenhle seznam.
   aby je nasazení nepřepsalo.
 - `readScreenshot`: model `claude-haiku-5-5`, strukturovaný výstup (zod), jen pro `OWNER_UID`, max 30 volání denně.
   Obrázek se v prohlížeči zmenší na max. 1568 px (JPEG). Výsledek se vždy ukáže k potvrzení, nic se neuloží samo.
-- Notifikace: web-push s VAPID, `notifyTick` každých 15 min (Europe/Prague). Ráno jen bez vyplněného pocitu,
+- Notifikace: web-push s VAPID, `notifyTick` každých 15 min (Europe/Prague). Ráno jen bez vyplněného pocitu nebo s nehotovými úkoly do dneška,
   večer jen bez uloženého check-inu, „Připomenout za hodinu“ přes `meta/notify.snoozeUntil`.
 - `sw.js` jen pro push a kliknutí na notifikaci, nic necachuje (aktualizace řeší `version.json`).
 - Tajemství: `ANTHROPIC_API_KEY`, `VAPID_PRIVATE_KEY` (později `WHOOP_CLIENT_ID`, `WHOOP_CLIENT_SECRET`);
@@ -79,7 +82,7 @@ Platí, dokud je Václav nezmění. Při změně uprav i tenhle seznam.
 
 **Design a pohyb**
 - Barvy: pozadí #000, karty #1D1D1F, druhá plocha #272729, linky #38383A, text #FFF, tlumený #A1A1A6,
-  akcent #2997FF / výplň #0071E3, chyba #FF6961. Hlavička a spodní lišta průsvitné (blur).
+  akcent #2997FF / výplň #0071E3, chyba #FF6961. Hlavička a spodní lišta plně černé bez `backdrop-filter` (iPhone s ním rozmazával nadpis).
 - Křivka `--ease-out: cubic-bezier(0.23, 1, 0.32, 1)` (v JS `EASE_OUT`). Stisk tlačítek `scale(0.97)`,
   velké řádky (checklist, aktivity, odpovědi v check-inu) `scale(0.98)`.
 - Bez animace: přepínání záložek, checkboxy, výběr čipů a škál. Přechod na podobrazovku 220 ms, návrat 160 ms,

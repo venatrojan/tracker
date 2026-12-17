@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { socialMinutes, toKgSets, pragueNow, decideNotifications } from './lib.js';
+import { socialMinutes, toKgSets, pragueNow, decideNotifications, morningMessage } from './lib.js';
 
 // 17. 12. 2026 je zimní čas: Praha = UTC+1
 const at = hm => Date.parse('2026-12-17T' + hm + ':00+01:00');
@@ -43,4 +43,22 @@ test('večerní notifikace, vlastní čas a odložení', () => {
   assert.equal(due.patch.snoozeUntil, null);
   // odložení před 22:00 posune i první připomínku
   assert.equal(decideNotifications({ now: at('22:00'), day: { mood: 4 }, meta: { snoozeUntil: at('22:40') } }).send.length, 0);
+});
+
+test('ranní notifikace s úkoly na dnes', () => {
+  const tasks = [
+    { title: 'Nákup', due: '2026-12-17', done: false },
+    { title: 'Odevzdat úkol', due: '2026-12-15', done: false },
+    { title: 'Neděle', due: '2026-12-20', done: false }
+  ];
+  const r = decideNotifications({ now: at('09:00'), tasks });
+  assert.equal(r.send[0].url, './?go=mood');
+  assert.match(r.send[0].body, /1–10.*Dnes: Nákup, Odevzdat úkol$/);
+  // pocit vyplněný: přijdou jen úkoly
+  const t = decideNotifications({ now: at('09:00'), day: { mood: 7 }, tasks });
+  assert.equal(t.send[0].title, 'Dnešní úkoly');
+  assert.equal(t.send[0].body, 'Nákup, Odevzdat úkol');
+  // úkol odškrtnutý dřív nebo s pozdějším termínem: nic
+  assert.equal(decideNotifications({ now: at('09:00'), day: { mood: 7 }, tasks: [{ title: 'Neděle', due: '2026-12-20', done: false }] }).send.length, 0);
+  assert.equal(morningMessage({ mood: 7 }, [{ title: 'x', due: '2026-12-17', done: true }], '2026-12-17'), null);
 });

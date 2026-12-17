@@ -6,18 +6,23 @@ document.getElementById('backBtn').addEventListener('click', goBack);
 document.querySelectorAll('.nav-btn').forEach(b => b.addEventListener('click', () => switchRoot(b.dataset.root)));
 
 loadLocal();
+migrateMood();
 history.replaceState({ depth: 0 }, '');
 
-// Otevřeno z notifikace: ?go=checkin / ?go=today
+// Otevřeno z notifikace: ?go=checkin / ?go=today / ?go=mood (Dnešek a hned výběr pocitu)
 function openFromNotification(go) {
-  if (!go || !VIEWS[go] || ui.stack.length > 1) return;
+  if (!go || ui.stack.length > 1) return;
+  const root = go === 'mood' ? 'today' : go;
+  if (!VIEWS[root]) return;
   ui.date = todayKey();
   ui.ci = null;
-  if (ui.stack[0].view === go) render(); else switchRoot(go);
+  if (ui.stack[0].view === root) render(); else switchRoot(root);
+  if (go === 'mood') openMood();
 }
 const startGo = new URLSearchParams(window.location.search).get('go');
-if (startGo === 'checkin' || startGo === 'today') ui.stack = [{ view: startGo }];
+if (startGo === 'checkin' || startGo === 'today' || startGo === 'tasks') ui.stack = [{ view: startGo }];
 render();
+if (startGo === 'mood') openMood();
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.addEventListener('message', e => openFromNotification(e.data && e.data.go));
 }

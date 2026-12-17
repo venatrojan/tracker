@@ -5,23 +5,25 @@
 function socialItem(d, g) {
   const st = d.screenTime;
   const has = st && st.socialMin !== null && st.socialMin !== undefined;
-  return { k: 'social', label: 'Sociální sítě', sub: 'pod ' + fmtNum(g.socialMin) + ' min', auto: has ? st.socialMin + ' min' : 'ze screenshotu', done: has ? st.socialMin <= g.socialMin : null };
+  return { k: 'social', label: 'Sociální sítě', sub: 'pod ' + fmtNum(g.socialMin) + ' min', value: has ? st.socialMin + ' min' : '', done: has ? st.socialMin <= g.socialMin : null };
 }
+
+// Whoop zatím není napojený; až bude, uloží ke dni d.whoop = { recovery, sleepMin, strain, steps }
+function fmtSleep(min) { return Math.floor(min / 60) + ' h ' + (min % 60) + ' min'; }
 
 function checklistItems(key) {
   const d = getDay(key);
   const g = store.settings.goals;
-  const items = [
-    { k: 'steps', label: 'Kroky', sub: fmtNum(g.steps) + ' kroků', auto: 'z Whoopu', done: null },
+  const w = d.whoop || {};
+  const hasSteps = w.steps !== null && w.steps !== undefined;
+  const hasSleep = w.sleepMin !== null && w.sleepMin !== undefined;
+  return [
+    { k: 'steps', label: 'Kroky', sub: fmtNum(g.steps) + ' kroků', value: hasSteps ? fmtNum(w.steps) : '', done: hasSteps ? w.steps >= g.steps : null },
     socialItem(d, g),
-    { k: 'sleep', label: 'Spánek', sub: 'aspoň ' + fmtNum(g.sleepH, 1) + ' h', auto: 'z Whoopu', done: null },
+    { k: 'sleep', label: 'Spánek', sub: 'aspoň ' + fmtNum(g.sleepH, 1) + ' h', value: hasSleep ? fmtSleep(w.sleepMin) : '', done: hasSleep ? w.sleepMin >= g.sleepH * 60 : null },
     { k: 'suppMorning', label: 'Ranní suplementy', toggle: true, done: !!d.suppMorning },
     { k: 'suppEvening', label: 'Večerní suplementy', toggle: true, done: !!d.suppEvening }
   ];
-  if ((d.mainThing || '').trim()) {
-    items.push({ k: 'mainThingDone', label: 'Hlavní věc dne', sub: d.mainThing, toggle: true, done: d.mainThingDone === true });
-  }
-  return items;
 }
 
 function checkRowHtml(it) {
@@ -31,11 +33,53 @@ function checkRowHtml(it) {
       <span class="check-text"><span class="t-bold">${esc(it.label)}</span>${it.sub ? `<span class="t-muted clamp">${esc(it.sub)}</span>` : ''}</span>
     </button>`;
   }
+  // automatická položka: nedá se odkliknout, splní se podle naměřené hodnoty
   return `<div class="check-row auto">
     <span class="check-box auto${it.done ? ' on' : ''}">${it.done ? CHECK_ICON : ''}</span>
     <span class="check-text"><span class="t-bold">${esc(it.label)}</span><span class="t-muted">${esc(it.sub)}</span></span>
-    <span class="t-muted">${esc(it.auto)}</span>
+    ${it.value ? `<span class="t-muted t-mono">${esc(it.value)}</span>` : ''}
   </div>`;
+}
+
+function whoopHtml(d) {
+  const w = d.whoop;
+  if (!w) return '';
+  const tile = (label, val) => `<div class="tile"><span class="t-muted">${label}</span><span class="t-title t-mono">${val}</span></div>`;
+  return `<section class="tiles">
+    ${tile('Recovery', w.recovery !== null && w.recovery !== undefined ? fmtNum(w.recovery) + ' %' : '–')}
+    ${tile('Spánek', w.sleepMin !== null && w.sleepMin !== undefined ? fmtNum(w.sleepMin / 60, 1) + ' h' : '–')}
+    ${tile('Strain', w.strain !== null && w.strain !== undefined ? fmtNum(w.strain, 1) : '–')}
+  </section>`;
+}
+
+function moodCardHtml(d) {
+  if (d.mood) return '';
+  return `<section class="card stack-12">
+    <h2 class="t-title">Jak se cítíš?</h2>
+    ${scaleHtml('mood', 'mood', 10, null)}
+    <div class="row-between t-muted"><span>mizerně</span><span>výborně</span></div>
+  </section>`;
+}
+
+function taskRowHtml(t) {
+  const today = todayKey();
+  const sub = t.done ? '' : t.due < today ? 'po termínu, ' + fmtDay(t.due) : '';
+  return `<button type="button" class="check-row task-row${t.done ? ' done' : ''}" role="checkbox" aria-checked="${!!t.done}" data-act="taskToggle" data-id="${esc(t.id)}">
+    <span class="check-box${t.done ? ' on' : ''}">${t.done ? CHECK_ICON : ''}</span>
+    <span class="check-text"><span class="t-bold task-title">${esc(t.title)}</span>${sub ? `<span class="t-danger">${esc(sub)}</span>` : ''}</span>
+  </button>`;
+}
+
+function tasksCardHtml() {
+  const tasks = tasksForToday();
+  return `<section class="card stack-12">
+    <div class="row-between">
+      <h2 class="t-title">Úkoly</h2>
+      ${tasks.length ? `<span class="t-muted t-mono">${tasks.filter(t => t.done).length} z ${tasks.length}</span>` : ''}
+    </div>
+    ${tasks.length ? `<div class="check-list">${tasks.map(taskRowHtml).join('')}</div>` : ''}
+    <form id="quickTask"><input id="quickTaskInput" class="input" type="text" maxlength="200" enterkeyhint="done" placeholder="Přidat úkol na dnes" aria-label="Přidat úkol na dnes"></form>
+  </section>`;
 }
 
 VIEWS.today = {
@@ -51,17 +95,9 @@ VIEWS.today = {
     return `<div class="stack-20">
       ${dateSegHtml()}
       <p class="t-muted">${esc(fmtDay(key))}</p>
-
-      <section class="card stack-12">
-        <h2 class="t-title">Jak se cítíš?</h2>
-        ${scaleHtml('mood', 'mood', 5, d.mood || null)}
-        <div class="row-between t-muted"><span>mizerně</span><span>výborně</span></div>
-      </section>
-
-      <section class="card stack-12">
-        <label class="t-title" for="mainThing">Hlavní věc dne</label>
-        <input id="mainThing" class="input" type="text" enterkeyhint="done" maxlength="200" placeholder="Jedna věta, nepovinné" value="${esc(d.mainThing || '')}">
-      </section>
+      ${whoopHtml(d)}
+      ${moodCardHtml(d)}
+      ${key === todayKey() ? tasksCardHtml() : ''}
 
       <section class="card stack-12">
         <div class="row-between">
@@ -80,23 +116,48 @@ VIEWS.today = {
     </div>`;
   },
   bind() {
-    const inp = document.getElementById('mainThing');
-    inp.addEventListener('change', () => {
-      const v = inp.value.trim();
-      const d = getDay(ui.date);
-      if (v === (d.mainThing || '')) return;
-      updateDay(ui.date, { mainThing: v, mainThingDone: v ? (d.mainThingDone ?? null) : null });
-      ui.ci = null;
+    const form = document.getElementById('quickTask');
+    if (form) form.addEventListener('submit', e => {
+      e.preventDefault();
+      const inp = document.getElementById('quickTaskInput');
+      const title = inp.value.trim();
+      if (!title) return;
+      saveTask({ title, due: todayKey(), done: false, doneAt: null });
       render();
+      document.getElementById('quickTaskInput').focus();
     });
-    inp.addEventListener('keydown', e => { if (e.key === 'Enter') inp.blur(); });
   }
 };
 
-ACTIONS.mood = d => { updateDay(ui.date, { mood: Number(d.v), moodAt: Date.now() }); render(); };
+ACTIONS.mood = d => { updateDay(ui.date, { mood: Number(d.v), moodScale: 10, moodAt: Date.now() }); render(); };
+ACTIONS.taskToggle = d => { toggleTask(d.id); render(); };
 ACTIONS.toggle = d => {
   const day = getDay(ui.date);
   updateDay(ui.date, { [d.k]: !(day[d.k] === true) });
   render();
 };
 ACTIONS.openCheckin = () => switchRoot('checkin');
+
+// ---- Pocit přes celou obrazovku (z ranní notifikace) ----
+VIEWS.mood = {
+  title: 'Jak se cítíš?',
+  render() {
+    return `<div class="stack-20">
+      <p class="t-muted">Ťukni dřív, než se podíváš do Whoopu.</p>
+      <div class="scale scale-big">${Array.from({ length: 10 }, (_, i) => `<button type="button" class="scale-btn" data-act="moodPick" data-v="${i + 1}">${i + 1}</button>`).join('')}</div>
+      <div class="row-between t-muted"><span>mizerně</span><span>výborně</span></div>
+    </div>`;
+  }
+};
+ACTIONS.moodPick = d => {
+  updateDay(todayKey(), { mood: Number(d.v), moodScale: 10, moodAt: Date.now() });
+  toast('Pocit ' + d.v + ' uložen');
+  goBack();
+};
+
+// Otevřít výběr pocitu, jen když dnes ještě není vyplněný
+function openMood() {
+  ui.date = todayKey();
+  if (getDay(ui.date).mood) return;
+  pushRoute('mood');
+}

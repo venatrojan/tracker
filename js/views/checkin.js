@@ -20,11 +20,11 @@ const REGEN = [['sauna', 'Sauna'], ['normatec', 'Normatec'], ['redLight', 'Červ
 function ciEnsure() {
   if (ui.ci && ui.ci.date === ui.date) return ui.ci;
   const d = getDay(ui.date);
-  const steps = ['activities'];
+  const steps = ['mood', 'activities'];
   if (d.checkinDone || !d.suppMorning || !d.suppEvening) steps.push('supps');
   steps.push('caffeine', 'alcohol', 'screentime', 'tags');
-  if ((d.mainThing || '').trim()) steps.push('main');
-  ui.ci = { date: ui.date, steps, step: d.checkinDone ? steps.length : 0, edit: null, addingCaffeine: false, animate: null, st: { phase: 'idle' } };
+  // pocit vyplněný ráno se ukáže jako hotová odpověď, jde změnit
+  ui.ci = { date: ui.date, steps, step: d.checkinDone ? steps.length : d.mood ? 1 : 0, edit: null, addingCaffeine: false, animate: null, st: { phase: 'idle' } };
   return ui.ci;
 }
 
@@ -51,6 +51,15 @@ function alcoholSummary(alc) {
 
 // Definice kroků: otázka, shrnutí odpovědi, ovládání
 const CI_STEPS = {
+  mood: {
+    q: () => 'Jak ses ' + (ui.date === todayKey() ? 'dnes ráno' : dayWord(ui.date) + ' ráno') + ' cítil?',
+    summary: () => {
+      const m = getDay(ui.date).mood;
+      return m ? m + ' z 10' : 'Nevyplněno';
+    },
+    controls: () => `${scaleHtml('ciMood', 'mood', 10, getDay(ui.date).mood || null)}
+      <div class="row-between t-muted"><span>mizerně</span><span>výborně</span></div>`
+  },
   activities: {
     q: () => `Měl jsi ${dayWord(ui.date)} nějakou aktivitu?`,
     summary: () => {
@@ -204,20 +213,6 @@ const CI_STEPS = {
         </div>
         <button type="button" class="btn btn-sec btn-full" data-act="ciNext">Dál</button>`;
     }
-  },
-  main: {
-    q: () => `Splnil jsi hlavní věc dne: „${getDay(ui.date).mainThing}“?`,
-    summary: () => {
-      const v = getDay(ui.date).mainThingDone;
-      return v === true ? 'Ano' : v === false ? 'Ne' : '';
-    },
-    controls: () => {
-      const v = getDay(ui.date).mainThingDone;
-      return `<div class="grid-2">
-        ${chipHtml('mainDone', 'yes', 'Ano', v === true)}
-        ${chipHtml('mainDone', 'no', 'Ne', v === false)}
-      </div>`;
-    }
   }
 };
 
@@ -334,8 +329,8 @@ ACTIONS.tagRegen = d => {
   setTag(ui.date, 'regen', regen);
   render();
 };
-ACTIONS.mainDone = d => {
-  updateDay(ui.date, { mainThingDone: d.k === 'yes' });
+ACTIONS.ciMood = d => {
+  updateDay(ui.date, { mood: Number(d.v), moodScale: 10, moodAt: Date.now() });
   ACTIONS.ciNext();
 };
 ACTIONS.ciSave = () => {

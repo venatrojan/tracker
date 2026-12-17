@@ -25,6 +25,7 @@ function render(dir) {
   viewRoot.innerHTML = v.render(r);
   document.getElementById('headerTitle').textContent = typeof v.title === 'function' ? v.title(r) : v.title;
   document.getElementById('backBtn').classList.toggle('hidden', ui.stack.length === 1);
+  document.getElementById('settingsBtn').classList.toggle('hidden', !(ui.stack.length === 1 && r.view === 'today'));
   document.getElementById('bottomNav').classList.toggle('hidden', ui.stack.length > 1);
   document.getElementById('appMain').classList.toggle('no-nav', ui.stack.length > 1);
   document.querySelectorAll('.nav-btn').forEach(b => {

@@ -36,7 +36,7 @@ function pushHtml() {
   }
   if (!pushSupported()) return '<p class="t-muted">Tenhle prohlížeč notifikace neumí.</p>';
   if (pushEnabledHere()) {
-    return `<p class="t-muted">Zapnuto na tomhle zařízení. Ráno přijde jen bez vyplněného pocitu, večer jen bez check-inu.</p>
+    return `<p class="t-muted">Zapnuto na tomhle zařízení. Ráno přijde jen bez vyplněného pocitu nebo s úkoly na dnes, večer jen bez check-inu.</p>
       <div class="grid-2">
         <button type="button" class="btn btn-sec" data-act="pushTest"${ui.pushBusy ? ' disabled' : ''}>Zkušební</button>
         <button type="button" class="btn btn-sec" data-act="pushOff"${ui.pushBusy ? ' disabled' : ''}>Vypnout</button>
@@ -45,34 +45,54 @@ function pushHtml() {
   return `<button type="button" class="btn btn-sec btn-full" data-act="pushOn"${ui.pushBusy ? ' disabled' : ''}>Zapnout notifikace</button>`;
 }
 
+// Rozbalovací sekce; otevřené si pamatuje ui.openSec (bez animace, jako přepínání záložek)
+function sectionHtml(id, title, body) {
+  const open = !!(ui.openSec || {})[id];
+  return `<section class="card stack-12">
+    <button type="button" class="row-between section-toggle" aria-expanded="${open}" aria-controls="sec_${id}" data-act="secToggle" data-k="${id}">
+      <span class="t-title">${title}</span>
+      <svg class="chevron${open ? ' open' : ''}" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+    </button>
+    ${open ? `<div id="sec_${id}" class="stack-12">${body()}</div>` : ''}
+  </section>`;
+}
+
+// Smazání dat do zvoleného dne včetně, potvrzuje se dvakrát
+function wipeHtml() {
+  const key = ui.wipeDate || '2026-12-31';
+  const c = dataUpTo(key);
+  const summary = c.days.length + ' ' + plural(c.days.length, 'den', 'dny', 'dní') + ', ' +
+    c.activities.length + ' ' + plural(c.activities.length, 'aktivita', 'aktivity', 'aktivit') + ', ' +
+    c.tasks.length + ' ' + plural(c.tasks.length, 'úkol', 'úkoly', 'úkolů');
+  return `<div class="stack-12 wipe">
+    <span class="t-bold">Smazat data</span>
+    <p class="t-muted">Smaže dny, aktivity a úkoly do zvoleného dne včetně. Nastavení a Kávový deník zůstanou.</p>
+    ${fieldHtml('wipeDate', 'Do dne', `<input id="wipeDate" class="input" type="date" value="${esc(key)}">`)}
+    ${ui.wipeConfirm
+      ? `<p class="t-danger">Opravdu smazat ${esc(summary)} do ${esc(fmtDay(key))}? Nejde to vrátit.</p>
+        <div class="grid-2">
+          <button type="button" class="btn btn-sec" data-act="wipeCancel">Zrušit</button>
+          <button type="button" class="btn btn-sec btn-danger-outline" data-act="wipeDo">Smazat</button>
+        </div>`
+      : `<button type="button" class="btn btn-sec btn-full btn-danger-outline" data-act="wipeAsk"${c.days.length + c.activities.length + c.tasks.length ? '' : ' disabled'}>Smazat data</button>`}
+  </div>`;
+}
+
 VIEWS.settings = {
   title: 'Nastavení',
   render() {
     const g = store.settings.goals;
     return `<div class="stack-20">
-      <section class="card stack-12">
-        <h2 class="t-title">Účet</h2>
-        ${accountHtml()}
-      </section>
+      ${sectionHtml('goals', 'Cíle a limity', () => GOAL_FIELDS.map(([k, label, dec]) => fieldHtml('goal_' + k, label,
+          `<input id="goal_${k}" class="input t-mono" type="text" inputmode="${dec ? 'decimal' : 'numeric'}" data-goal="${k}" data-dec="${dec}" value="${esc(fmtNum(g[k], dec))}">`)).join(''))}
 
-      <section class="card stack-12">
-        <h2 class="t-title">Cíle a limity</h2>
-        ${GOAL_FIELDS.map(([k, label, dec]) => fieldHtml('goal_' + k, label,
-          `<input id="goal_${k}" class="input t-mono" type="text" inputmode="${dec ? 'decimal' : 'numeric'}" data-goal="${k}" data-dec="${dec}" value="${esc(fmtNum(g[k], dec))}">`)).join('')}
-      </section>
-
-      <section class="card stack-12">
-        <h2 class="t-title">Notifikace</h2>
-        ${pushHtml()}
+      ${sectionHtml('notify', 'Notifikace', () => `${pushHtml()}
         <div class="grid-2">
           ${fieldHtml('notify_morning', 'Ráno', `<input id="notify_morning" class="input" type="time" data-notify="morning" value="${esc(store.settings.notify.morning)}">`)}
           ${fieldHtml('notify_evening', 'Večer', `<input id="notify_evening" class="input" type="time" data-notify="evening" value="${esc(store.settings.notify.evening)}">`)}
-        </div>
-      </section>
+        </div>`)}
 
-      <section class="card stack-12">
-        <h2 class="t-title">Vlastní štítky</h2>
-        <p class="t-muted">Ano/ne štítky k check-inu, každý den se nulují.</p>
+      ${sectionHtml('tags', 'Vlastní štítky', () => `<p class="t-muted">Ano/ne štítky k check-inu, každý den se nulují.</p>
         ${store.settings.customTags.length ? `<div class="stack-8">${store.settings.customTags.map(t => `
           <div class="row-between list-row-static">
             <span class="t-bold">${esc(t.name)}</span>
@@ -81,8 +101,9 @@ VIEWS.settings = {
         <form id="tagForm" class="grid-2">
           <input id="newTag" class="input" type="text" maxlength="40" placeholder="Nový štítek" aria-label="Nový štítek" enterkeyhint="done">
           <button type="submit" class="btn btn-sec">Přidat</button>
-        </form>
-      </section>
+        </form>`)}
+
+      ${sectionHtml('account', 'Účet', () => accountHtml() + wipeHtml())}
 
       <p class="t-muted">Verze ${esc(window.APP_VERSION || '')}</p>
     </div>`;
@@ -111,7 +132,11 @@ VIEWS.settings = {
       });
     });
 
-    document.getElementById('tagForm').addEventListener('submit', e => {
+    const wipe = document.getElementById('wipeDate');
+    if (wipe) wipe.addEventListener('change', () => { if (wipe.value) { ui.wipeDate = wipe.value; ui.wipeConfirm = false; render(); } });
+
+    const tagForm = document.getElementById('tagForm');
+    if (tagForm) tagForm.addEventListener('submit', e => {
       e.preventDefault();
       const name = document.getElementById('newTag').value.trim();
       if (!name) return;
@@ -138,6 +163,22 @@ VIEWS.settings = {
     }
   }
 };
+
+ACTIONS.secToggle = d => {
+  ui.openSec = { ...(ui.openSec || {}), [d.k]: !(ui.openSec || {})[d.k] };
+  render();
+};
+ACTIONS.wipeAsk = () => { ui.wipeConfirm = true; render(); };
+ACTIONS.wipeCancel = () => { ui.wipeConfirm = false; render(); };
+ACTIONS.wipeDo = () => {
+  const key = ui.wipeDate || '2026-12-31';
+  const d = deleteDataUpTo(key);
+  ui.wipeConfirm = false;
+  ui.ci = null;
+  toast('Smazáno: ' + d.days.length + ' dní, ' + d.activities.length + ' aktivit, ' + d.tasks.length + ' úkolů');
+  render();
+};
+ACTIONS.openSettings = () => pushRoute('settings');
 
 ACTIONS.removeTag = d => {
   // data ve dnech zůstávají, štítek jen zmizí z nabídky
