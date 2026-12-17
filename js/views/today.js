@@ -85,7 +85,24 @@ function whoopHtml(d) {
       : tile('Spánek', sleepVal)}
     ${tile('Strain', w.strain !== null && w.strain !== undefined ? fmtNum(w.strain, 1) : '–')}
   </section>
-  ${phases && ui.sleepOpen ? sleepPhasesHtml(w) : ''}`;
+  ${phases && ui.sleepOpen ? sleepPhasesHtml(w) : ''}
+  ${trendTilesHtml(w)}`;
+}
+
+// Forma podle zátěže (strain 7 dní proti 28) a HRV a klidový tep proti průměru 30 dní; počítají funkce při stahování
+const FORM_LABELS = { fresh: 'Čerstvý', ok: 'OK', high: 'Přetažený' };
+const TREND = { up: ['↑', 'nad průměrem'], down: ['↓', 'pod průměrem'], flat: ['→', 'jako průměr'] };
+function trendTilesHtml(w) {
+  const tiles = [];
+  if (w.form) tiles.push(['Forma', FORM_LABELS[w.form], 'Forma podle zátěže: ' + FORM_LABELS[w.form] + ', poměr ' + fmtNum(w.acwr, 2)]);
+  const tr = (label, name, val, trend, avgV) => {
+    if (val == null || !trend) return;
+    tiles.push([label, fmtNum(val) + ' ' + TREND[trend][0], name + ' ' + fmtNum(val) + ', ' + TREND[trend][1] + ' ' + fmtNum(avgV)]);
+  };
+  tr('HRV', 'HRV', w.hrv, w.hrvTrend, w.hrvAvg);
+  tr('Tep', 'Klidový tep', w.rhr, w.rhrTrend, w.rhrAvg);
+  if (!tiles.length) return '';
+  return `<section class="tiles">${tiles.map(([l, v, aria]) => `<div class="tile" role="group" aria-label="${esc(aria)}"><span class="t-muted">${l}</span><span class="t-title t-mono" aria-hidden="true">${esc(v)}</span></div>`).join('')}</section>`;
 }
 ACTIONS.sleepToggle = () => { ui.sleepOpen = !ui.sleepOpen; render(); };
 

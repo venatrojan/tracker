@@ -76,6 +76,9 @@ Platí, dokud je Václav nezmění. Při změně uprav i tenhle seznam.
   se zapíše do `days.whoopSkip` a už se nenabídne.
 - Whoop v appce: klepnutí na dlaždici Spánek rozbalí fáze, nahoře na Dnešku varování (dech ≥ průměr 14 dní + 1, teplota kůže ≥ +0,5 °C, SpO2 < 94 %, aspoň 7 dní dat),
   zóny v detailu aktivity (`whoopWorkout(a)`), vysoké zóny 4–5 na brankářské kartě, fáze, dluh a konzistence v Týdnu v číslech.
+- Forma a trendy počítá `whoopTrends` při stahování a ukládá ke dni (`acwr, form` fresh/ok/high, `hrvAvg, hrvTrend, rhrAvg, rhrTrend` up/down/flat):
+  strain 7 dní / 28 dní bez dneška (< 0,8 čerstvý, ≤ 1,3 OK), HRV ±5 % a tep ±2 proti průměru 30 dní. Po připojení se stáhne 30 dní.
+  Na Dnešku druhá řada dlaždic, ve widgetu kruhy řádek pod kruhy.
 - Kávový deník: čte se `users/{uid}` → `coffees[].brews[].createdAt`, snímek se uloží ke dni při check-inu.
 
 **Cloud Functions** (`functions/`)

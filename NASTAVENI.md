@@ -144,5 +144,6 @@ Whoop hodnoty budou „–“, dokud nebude napojený Whoop (sekce E).
 17. Na iPhonu: Tracker → Nastavení → **Whoop** → Připojit Whoop → přihlásit se a povolit. Ukáže se
     „Whoop je připojený“, stránku zavři. V Nastavení pak má být „Připojeno. Naposledy staženo …“.
 18. V Nastavení → Notifikace přepiš Večer na **22:15** (uložený čas má přednost před novým výchozím).
-19. Druhý den ráno zkontroluj: dlaždice Recovery, Spánek, Strain na Dnešku, kroky a spánek v checklistu,
+19. Po sloučení: ve Scriptable nahraď obsah skriptu Tracker kruhy novým `widgety/tracker-kruhy.js` (přibyl řádek s formou a trendy).
+20. Druhý den ráno zkontroluj: dlaždice Recovery, Spánek, Strain na Dnešku, kroky a spánek v checklistu,
     ranní notifikace hned po probuzení a večer v check-inu otázka na trénink.

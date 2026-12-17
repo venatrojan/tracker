@@ -12,7 +12,7 @@ import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { z } from 'zod';
 import * as webpush from 'web-push';
 import { randomBytes } from 'node:crypto';
-import { socialMinutes, toKgSets, pragueNow, decideNotifications, whoopDays, whoopSignatureOk, wakeNotification, bedtimeHint, addDayKey, widgetPayload, tokenOk } from './lib.js';
+import { socialMinutes, toKgSets, pragueNow, decideNotifications, whoopDays, whoopSignatureOk, wakeNotification, bedtimeHint, whoopTrends, addDayKey, widgetPayload, tokenOk } from './lib.js';
 
 initializeApp();
 const db = getFirestore();
@@ -311,21 +311,24 @@ async function whoopGetAll(token, path, startIso) {
 }
 
 // Stáhne posledních pár dní a přepíše whoop/{datum} pro dnešek a 2 dny zpátky
-async function syncWhoop(uid) {
+// back = kolik dní přepsat (po připojení 30, aby hned byla historie pro formu a trendy)
+async function syncWhoop(uid, back = SYNC_DAYS) {
   const token = await whoopToken(uid);
   if (!token) return null;
-  const startIso = new Date(Date.now() - (SYNC_DAYS + 1) * 24 * 3600e3).toISOString();
+  const startIso = new Date(Date.now() - (back + 1) * 24 * 3600e3).toISOString();
   try {
     const [cycles, recoveries, sleeps, workouts] = await Promise.all(
       ['cycle', 'recovery', 'activity/sleep', 'activity/workout'].map(p => whoopGetAll(token, p, startIso)));
     const days = whoopDays({ cycles, recoveries, sleeps, workouts });
     const today = pragueNow(new Date()).key;
-    const keep = [0, 1, 2].map(i => {
-      const d = new Date(Date.parse(today + 'T12:00:00Z') - i * 24 * 3600e3);
-      return d.toISOString().slice(0, 10);
-    });
+    const keep = Array.from({ length: back }, (_, i) => addDayKey(today, -i)).filter(k => days[k]);
+    // forma a trendy potřebují uložené dny za poslední měsíc
+    const stored = await rootRef(uid).collection('whoop').where('date', '>=', addDayKey(today, -back - 31)).get();
+    const history = Object.fromEntries(stored.docs.map(doc => [doc.id, doc.data()]));
+    keep.slice().reverse().forEach(k => { history[k] = { ...days[k], date: k }; });
     const batch = db.batch();
-    keep.filter(k => days[k]).forEach(k => {
+    keep.forEach(k => {
+      Object.assign(days[k], whoopTrends(history, k));
       batch.set(rootRef(uid).collection('whoop').doc(k), { ...days[k], date: k, updatedAt: Date.now() });
     });
     batch.set(whoopMetaRef(uid), { lastSync: Date.now(), error: null }, { merge: true });
@@ -371,7 +374,7 @@ export const whoopCallback = onRequest({ secrets: WHOOP_SECRETS }, async (req, r
     logger.error('Whoop OAuth selhal', { message: err.message });
     return callbackPage(res, false, 'Whoop nevydal přístup. Zkus to znovu z Nastavení v Trackeru.');
   }
-  try { await syncWhoop(uid); } catch (e) {}
+  try { await syncWhoop(uid, 30); } catch (e) {}
   callbackPage(res, true, 'Data se teď budou stahovat sama. Tuhle stránku můžeš zavřít.');
 });
 

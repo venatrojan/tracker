@@ -48,7 +48,7 @@ function errorWidget(w, msg) {
 }
 // ---- konec společné části ----
 
-const RING = 62, LINE = 6;
+const RING = 56, LINE = 6;
 
 function ringImage(fraction, color) {
   const dc = new DrawContext();
@@ -117,9 +117,9 @@ if (data.error) {
     { symbol: 'moon.zzz.fill', value: has(x.sleepPerf) ? fmtNum(x.sleepPerf) + ' %' : null, fraction: x.sleepPerf / 100, color: C.accent },
     { symbol: 'flame.fill', value: has(x.strain) ? fmtNum(x.strain, 1) : null, fraction: x.strain / 21, color: C.accent }
   ];
-  w.setPadding(12, 12, 12, 12);
+  w.setPadding(10, 12, 10, 12);
   for (let i = 0; i < 4; i += 2) {
-    if (i) w.addSpacer(10);
+    if (i) w.addSpacer(6);
     const row = w.addStack();
     row.layoutHorizontally();
     row.addSpacer();
@@ -127,6 +127,22 @@ if (data.error) {
     row.addSpacer(10);
     addRing(row, rings[i + 1]);
     row.addSpacer();
+  }
+  // forma a trendy HRV a klidového tepu (počítají funkce)
+  const FORM = { fresh: 'Čerstvý', ok: 'Forma OK', high: 'Přetažený' };
+  const ARROW = { up: '↑', down: '↓', flat: '→' };
+  const parts = [];
+  if (x.form) parts.push(FORM[x.form]);
+  if (x.hrvTrend) parts.push('HRV ' + ARROW[x.hrvTrend]);
+  if (x.rhrTrend) parts.push('tep ' + ARROW[x.rhrTrend]);
+  if (parts.length) {
+    w.addSpacer(4);
+    const t = w.addText(parts.join(' · '));
+    t.font = Font.systemFont(11);
+    t.textColor = C.muted;
+    t.centerAlignText();
+    t.lineLimit = 1;
+    t.minimumScaleFactor = 0.7;
   }
 }
 

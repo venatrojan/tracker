@@ -88,6 +88,38 @@ export function eveningTime(settings, whoop) {
   return at;
 }
 
+// Forma podle zátěže a trendy (vše jen z uložených dní Whoopu, history = { 'RRRR-MM-DD': doc }):
+// acwr = průměrný strain 7 dní / 28 dní (bez dneška, ten ještě není celý): pod 0,8 čerstvý, do 1,3 OK, nad 1,3 přetažený;
+// HRV a klidový tep dneška proti průměru 30 dní (aspoň 7 hodnot).
+export function whoopTrends(history, key) {
+  const vals = (field, from, to) => {
+    const out = [];
+    for (let i = from; i <= to; i++) {
+      const v = (history[addDayKey(key, -i)] || {})[field];
+      if (v !== null && v !== undefined) out.push(v);
+    }
+    return out;
+  };
+  const mean = a => a.reduce((s, v) => s + v, 0) / a.length;
+  const out = { acwr: null, form: null, hrvAvg: null, hrvTrend: null, rhrAvg: null, rhrTrend: null };
+  const acute = vals('strain', 1, 7), chronic = vals('strain', 1, 28);
+  if (acute.length >= 4 && chronic.length >= 14 && mean(chronic) > 0) {
+    out.acwr = Math.round(mean(acute) / mean(chronic) * 100) / 100;
+    out.form = out.acwr < 0.8 ? 'fresh' : out.acwr <= 1.3 ? 'ok' : 'high';
+  }
+  const today = history[key] || {};
+  const hrv = vals('hrv', 1, 30), rhr = vals('rhr', 1, 30);
+  if (hrv.length >= 7 && today.hrv != null) {
+    out.hrvAvg = Math.round(mean(hrv));
+    out.hrvTrend = today.hrv >= out.hrvAvg * 1.05 ? 'up' : today.hrv <= out.hrvAvg * 0.95 ? 'down' : 'flat';
+  }
+  if (rhr.length >= 7 && today.rhr != null) {
+    out.rhrAvg = Math.round(mean(rhr));
+    out.rhrTrend = today.rhr >= out.rhrAvg + 2 ? 'up' : today.rhr <= out.rhrAvg - 2 ? 'down' : 'flat';
+  }
+  return out;
+}
+
 // Do večerní připomínky: spánkový dluh a kdy jít spát (průměrné probuzení posledních dní − potřeba spánku podle Whoopu)
 export function bedtimeHint(recent, key) {
   const docs = (recent || []).filter(Boolean);
@@ -253,7 +285,8 @@ export function widgetPayload({ key, day, whoop, settings }) {
   const src = whoop || d.whoop || null;
   const w = src ? {
     recovery: num(src.recovery), sleepMin: num(src.sleepMin), sleepPerf: num(src.sleepPerf),
-    sleepNeedMin: num(src.sleepNeedMin), strain: num(src.strain), steps: num(src.steps)
+    sleepNeedMin: num(src.sleepNeedMin), strain: num(src.strain), steps: num(src.steps),
+    form: src.form || null, hrvTrend: src.hrvTrend || null, rhrTrend: src.rhrTrend || null
   } : null;
   const auto = (label, value, done) => ({ label, value, done: value === null ? null : done });
   const checklist = [

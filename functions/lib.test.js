@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
-import { socialMinutes, toKgSets, pragueNow, decideNotifications, morningMessage, whoopDays, cycleDayKey, whoopSignatureOk, wakeNotification, eveningTime, bedtimeHint, addDayKey, matchEveMessage, widgetPayload, tokenOk } from './lib.js';
+import { socialMinutes, toKgSets, pragueNow, decideNotifications, morningMessage, whoopDays, cycleDayKey, whoopSignatureOk, wakeNotification, eveningTime, bedtimeHint, whoopTrends, addDayKey, matchEveMessage, widgetPayload, tokenOk } from './lib.js';
 
 // 17. 12. 2026 je zimní čas: Praha = UTC+1
 const at = hm => Date.parse('2026-12-17T' + hm + ':00+01:00');
@@ -169,7 +169,7 @@ test('widget: Whoop z kolekce whoop, checklist podle cílů', () => {
     whoop: { recovery: 72, sleepMin: 462, sleepPerf: 88, sleepNeedMin: 500, strain: 12.4, steps: 10400, hrv: 80 },
     settings: { goals: { steps: 9000 } }
   });
-  assert.deepEqual(p.whoop, { recovery: 72, sleepMin: 462, sleepPerf: 88, sleepNeedMin: 500, strain: 12.4, steps: 10400 });
+  assert.deepEqual(p.whoop, { recovery: 72, sleepMin: 462, sleepPerf: 88, sleepNeedMin: 500, strain: 12.4, steps: 10400, form: null, hrvTrend: null, rhrTrend: null });
   assert.deepEqual(p.checklist.map(i => i.done), [true, false, true, false]);
   assert.equal(p.done, 2);
   assert.equal(p.total, 4);
@@ -216,4 +216,19 @@ test('kdy jít spát: průměrné probuzení − potřeba spánku', () => {
   assert.equal(bedtimeHint([recent[0]], '2026-12-17'), '');
   const r = decideNotifications({ now: at('22:15'), meta: { morningSent: '2026-12-17' }, bedtime: 'Jdi spát do 23:10.' });
   assert.equal(r.send[0].body, 'Zabere minutu. Jdi spát do 23:10.');
+});
+
+test('forma podle zátěže a trendy HRV a tepu', () => {
+  const h = {};
+  for (let i = 1; i <= 28; i++) h[addDayKey('2026-12-17', -i)] = { strain: i <= 7 ? 15 : 10, hrv: 60, rhr: 52 };
+  h['2026-12-17'] = { strain: 3, hrv: 70, rhr: 49 };
+  const t = whoopTrends(h, '2026-12-17');
+  assert.equal(t.acwr, 1.33); // 15 / ((7×15 + 21×10) / 28) = 15 / 11,25
+  assert.equal(t.form, 'high');
+  assert.deepEqual([t.hrvAvg, t.hrvTrend, t.rhrAvg, t.rhrTrend], [60, 'up', 52, 'down']);
+  for (let i = 1; i <= 7; i++) h[addDayKey('2026-12-17', -i)].strain = 7;
+  assert.equal(whoopTrends(h, '2026-12-17').form, 'fresh');
+  h['2026-12-17'] = { hrv: 61, rhr: 53 };
+  assert.deepEqual([whoopTrends(h, '2026-12-17').hrvTrend, whoopTrends(h, '2026-12-17').rhrTrend], ['flat', 'flat']);
+  assert.deepEqual(whoopTrends({ '2026-12-16': { strain: 10, hrv: 50 } }, '2026-12-17'), { acwr: null, form: null, hrvAvg: null, hrvTrend: null, rhrAvg: null, rhrTrend: null });
 });
