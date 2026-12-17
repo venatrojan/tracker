@@ -33,7 +33,7 @@ function exercisesHtml(r) {
     ${r.aiLoading ? '<p class="t-muted" role="status">Čtu screenshot…</p>' : ''}
     ${r.aiError ? `<p class="t-danger">${esc(r.aiError)}</p>` : ''}
     <div class="grid-2">
-      ${cloudReady() ? `<label class="btn btn-sec file-btn">Screenshot<input type="file" accept="image/*" class="file-input" data-upload="trainheroic"></label>` : ''}
+      ${cloudReady() ? `<label class="btn btn-sec file-btn">Screenshoty<input type="file" accept="image/*" multiple class="file-input" data-upload="trainheroic"></label>` : ''}
       <button type="button" class="btn btn-sec" data-act="exAdd">+ cvik</button>
     </div>
   </div>`;
@@ -49,7 +49,10 @@ VIEWS.activity = {
 
     let fields = '';
     if (t === 'football_training') fields = intensity + note;
-    if (t === 'gym') fields = intensity + exercisesHtml(r);
+    if (t === 'gym') fields = intensity + `<div class="grid-2">
+        ${fieldHtml('af_durationMin', 'Délka (min)', numInput('durationMin', a.durationMin))}
+        ${fieldHtml('af_totalKg', 'Celkem kg', numInput('totalKg', a.totalKg))}
+      </div>` + exercisesHtml(r);
     if (t === 'other') fields = fieldHtml('af_name', 'Název', textInput('name', a.name)) + intensity + note;
     if (t === 'football_match') {
       fields = `
@@ -91,15 +94,20 @@ VIEWS.activity = {
     });
     const up = viewRoot.querySelector('[data-upload="trainheroic"]');
     if (up) up.addEventListener('change', async () => {
-      const file = up.files[0];
-      if (!file) return;
+      const files = Array.from(up.files);
+      if (!files.length) return;
       r.aiLoading = true;
       r.aiError = '';
       render();
       try {
-        const res = await readScreenshot('trainheroic', file);
-        // další screenshot cviky přidá (dlouhý trénink na víc obrazovek)
-        r.draft.exText = [...r.draft.exText.filter(e => e.name || e.sets), ...res.exercises.map(e => ({ name: e.name, sets: setsToText(e.sets) }))];
+        const res = await readScreenshot('trainheroic', files);
+        // další nahrání cviky přidá, cvik se stejným názvem se nahradí novějším čtením
+        const key = n => (n || '').trim().toLowerCase();
+        const fresh = res.exercises.map(e => ({ name: e.name, sets: setsToText(e.sets) }));
+        const names = new Set(fresh.map(e => key(e.name)));
+        r.draft.exText = [...r.draft.exText.filter(e => (e.name || e.sets) && !names.has(key(e.name))), ...fresh];
+        if (res.durationMinutes != null) r.draft.durationMin = res.durationMinutes;
+        if (res.totalKg != null) r.draft.totalKg = res.totalKg;
       } catch (err) {
         r.aiError = callErrorText(err);
       }
@@ -158,6 +166,8 @@ ACTIONS.afSave = () => {
   if (a.type !== 'gym') rec.note = (a.note || '').trim();
   if (a.type === 'other') rec.name = (a.name || '').trim();
   if (a.type === 'gym') {
+    rec.durationMin = parseNum(a.durationMin);
+    rec.totalKg = parseNum(a.totalKg);
     rec.exercises = (a.exText || (a.exercises || []).map(e => ({ name: e.name, sets: setsToText(e.sets) })))
       .filter(e => (e.name || '').trim() || (e.sets || '').trim())
       .map(e => ({ name: (e.name || '').trim(), sets: textToSets(e.sets) }));

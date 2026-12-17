@@ -160,7 +160,7 @@ const CI_STEPS = {
       const saved = getDay(ui.date).screenTime;
       return `${st.error ? `<p class="t-danger">${esc(st.error)}</p>` : ''}
         ${cloudReady()
-          ? `<label class="btn btn-sec btn-full file-btn">${saved ? 'Nahrát nový screenshot' : 'Nahrát screenshot'}<input type="file" accept="image/*" class="file-input" data-upload="screentime"></label>`
+          ? `<label class="btn btn-sec btn-full file-btn">${saved ? 'Nahrát nové screenshoty' : 'Nahrát screenshoty'}<input type="file" accept="image/*" multiple class="file-input" data-upload="screentime"></label>`
           : '<p class="t-muted">Čtení screenshotu funguje po přihlášení v Nastavení.</p>'}
         <div class="grid-2">
           <button type="button" class="btn btn-sec" data-act="stManual">Zadat ručně</button>
@@ -257,7 +257,7 @@ VIEWS.checkin = {
     loadCoffeeDiary();
     const ci = ui.ci;
     const up = viewRoot.querySelector('[data-upload="screentime"]');
-    if (up) up.addEventListener('change', () => { if (up.files[0]) uploadScreenTime(ci, up.files[0]); });
+    if (up) up.addEventListener('change', () => { if (up.files.length) uploadScreenTime(ci, up.files); });
     if (ci.animate === null) return;
     const el = viewRoot.querySelector('.chat-step.enter');
     ci.animate = null;
@@ -348,11 +348,11 @@ ACTIONS.ciSave = () => {
   switchRoot('today');
 };
 
-async function uploadScreenTime(ci, file) {
+async function uploadScreenTime(ci, files) {
   ci.st = { phase: 'loading' };
   render();
   try {
-    const r = await readScreenshot('screentime', file);
+    const r = await readScreenshot('screentime', files);
     ci.st = { phase: 'review', data: { socialMin: r.socialMinutes, totalMin: r.totalMinutes, apps: r.apps, categories: r.categories, period: r.period, source: 'screenshot' } };
   } catch (err) {
     ci.st = { phase: 'idle', error: callErrorText(err) };

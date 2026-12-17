@@ -52,10 +52,14 @@ function fileToJpegBase64(file, maxSide = 1568) {
   });
 }
 
-// kind: 'screentime' | 'trainheroic'. Obrázek se nikam neukládá.
-async function readScreenshot(kind, file) {
-  const image = await fileToJpegBase64(file);
-  return callFn('readScreenshot', { kind, image, mediaType: 'image/jpeg' });
+// kind: 'screentime' | 'trainheroic', files: 1–6 screenshotů, jdou v jednom volání. Obrázky se nikam neukládají.
+const MAX_SCREENSHOTS = 6;
+async function readScreenshot(kind, files) {
+  files = Array.from(files);
+  if (files.length > MAX_SCREENSHOTS) throw new Error('Najednou jde poslat nejvíc ' + MAX_SCREENSHOTS + ' screenshotů.');
+  const images = await Promise.all(files.map(f => fileToJpegBase64(f)));
+  const data = images.length === 1 ? { image: images[0] } : { images };
+  return callFn('readScreenshot', { kind, ...data, mediaType: 'image/jpeg' });
 }
 
 // Tolerantní minuty: „85“, „1:25“, „1 h 25“, „1h25m“
@@ -74,15 +78,22 @@ function fmtMinutes(min) {
   return Math.floor(min / 60) + ' h ' + (min % 60) + ' min';
 }
 
-// ---- Sady cviků jako text: „8×80, 8×80, 6×85“ ----
+// ---- Sady cviků jako text: „8×80, 8×80, 6×85“, na čas „30 s“ ----
 function setsToText(sets) {
-  return (sets || []).map(s => (s.reps ?? '') + (s.weight !== null && s.weight !== undefined ? '×' + fmtNum(s.weight, 1) : '')).join(', ');
+  return (sets || []).map(s => {
+    const w = s.weight !== null && s.weight !== undefined ? '×' + fmtNum(s.weight, 1) : '';
+    if (s.seconds !== null && s.seconds !== undefined && (s.reps === null || s.reps === undefined)) return s.seconds + ' s' + w;
+    return (s.reps ?? '') + w;
+  }).join(', ');
 }
 function textToSets(text) {
   // série odděluje čárka s mezerou, středník nebo lomítko; „102,5“ je desetinná čárka
   return String(text || '').split(/;|\/|,(?=\s)|,(?=\d+\s*[×x*@])/i).map(p => p.trim()).filter(Boolean).map(p => {
     const [r, w] = p.split(/\s*[×x*@]\s*/i);
-    return { reps: parseNum(r), weight: w === undefined ? null : parseNum(w.replace(/kg$/i, '')) };
+    const weight = w === undefined ? null : parseNum(w.replace(/kg$/i, ''));
+    const sec = r.match(/^(\d+)\s*s$/i);
+    if (sec) return { reps: null, seconds: Number(sec[1]), weight };
+    return { reps: parseNum(r), weight };
   });
 }
 

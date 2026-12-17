@@ -18,7 +18,7 @@ export function toKgSets(sets) {
   return (sets || []).map(s => {
     let w = s.weight;
     if (w !== null && w !== undefined && s.unit === 'lb') w = Math.round(w * 0.45359237 * 2) / 2;
-    return { reps: s.reps ?? null, weight: w ?? null };
+    return { reps: s.reps ?? null, seconds: s.seconds ?? null, weight: w ?? null };
   });
 }
 

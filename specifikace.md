@@ -81,7 +81,7 @@ Check-in vypadá jako chat, ale ovládá se tlačítky a krátkými poli. Pro ka
 | --- | --- |
 | Fotbal – trénink | náročnost 1–10, poznámka |
 | Fotbal – zápas | soutěž (liga / pohár / přátelák), soupeř, doma/venku, výsledek, odehrané minuty, inkasované góly, čisté konto, vlastní hodnocení výkonu 1–10, jak ses cítil, poznámka |
-| Posilovna | screenshot z TrainHeroicu (AI vytáhne cviky, série, váhy), náročnost 1–10 |
+| Posilovna | 1–2 screenshoty přehledu z TrainHeroicu najednou (AI vytáhne délku, celkem kg, cviky, série, váhy, časy), náročnost 1–10 |
 | Jiné | název, náročnost 1–10, poznámka |
 
 Potom check-in pokračuje:
@@ -150,7 +150,7 @@ Firestore, jeden uživatel. Klíčem denního záznamu je datum `YYYY-MM-DD`.
 | Kolekce | Obsah |
 | --- | --- |
 | `days/{datum}` | ranní pocit, hlavní věc dne + splněno, suplementy ráno/večer, kofein (počet, poslední čas), alkohol, štítky, screen time (sociální sítě, celkem, všechna vytažená čísla, bez obrázku), kofein jinde (časy) |
-| `activities/{id}` | datum, odkaz na Whoop workout (nebo ruční), typ, náročnost 1–10, poznámka; u zápasu soutěž, soupeř, doma/venku, výsledek, minuty, inkasované góly, hodnocení, pocit; u posilovny cviky ze screenshotu |
+| `activities/{id}` | datum, odkaz na Whoop workout (nebo ruční), typ, náročnost 1–10, poznámka; u zápasu soutěž, soupeř, doma/venku, výsledek, minuty, inkasované góly, hodnocení, pocit; u posilovny délka, celkem kg a cviky ze screenshotů (série i na čas, rozcvička jako jeden řádek) |
 | `whoop/{datum}` | stažená data: recovery, HRV, klidový tep, spánek, strain, kroky (kopie kvůli rychlým statistikám) |
 | `weeks/{rok-týden}` | posilovna (počet), 1–3 vlastní cíle se stavem splněno / částečně / ne, AI shrnutí |
 | `settings` | cíle a limity, seznam štítků, čas notifikací |

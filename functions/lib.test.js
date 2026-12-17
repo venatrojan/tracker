@@ -11,8 +11,8 @@ test('sociální sítě: jen X, TikTok, Instagram', () => {
 });
 
 test('libry na kg', () => {
-  assert.deepEqual(toKgSets([{ reps: 5, weight: 225, unit: 'lb' }, { reps: 8, weight: 80, unit: 'kg' }, { reps: 10, weight: null, unit: null }]),
-    [{ reps: 5, weight: 102 }, { reps: 8, weight: 80 }, { reps: 10, weight: null }]);
+  assert.deepEqual(toKgSets([{ reps: 5, weight: 225, unit: 'lb' }, { reps: 8, weight: 80, unit: 'kg' }, { reps: null, seconds: 30, weight: null, unit: null }]),
+    [{ reps: 5, seconds: null, weight: 102 }, { reps: 8, seconds: null, weight: 80 }, { reps: null, seconds: 30, weight: null }]);
 });
 
 test('den začíná ve 4:00 pražského času', () => {

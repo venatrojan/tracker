@@ -47,10 +47,14 @@ const ScreenTimeSchema = z.object({
 });
 
 const WorkoutSchema = z.object({
+  durationMinutes: z.number().nullable(),
+  totalWeight: z.number().nullable(),
+  totalWeightUnit: z.enum(['kg', 'lb']).nullable(),
   exercises: z.array(z.object({
     name: z.string(),
     sets: z.array(z.object({
       reps: z.number().nullable(),
+      seconds: z.number().nullable(),
       weight: z.number().nullable(),
       unit: z.enum(['kg', 'lb']).nullable()
     }))
@@ -60,7 +64,8 @@ const WorkoutSchema = z.object({
 const KINDS = {
   screentime: {
     schema: ScreenTimeSchema,
-    prompt: 'This is a Screen Time screenshot from an iPhone or iPad (the UI may be in Czech). Extract:\n' +
+    prompt: 'These are screenshots of one Screen Time report from an iPhone or iPad (the UI may be in Czech). ' +
+      'There may be several images: parts of the same report scrolled down. Combine them and list each app or category only once.\nExtract:\n' +
       '- period: "day" if it shows one day\'s usage (e.g. Today / Dnes or a single date), "week" if it shows a weekly total or daily average, otherwise "unknown".\n' +
       '- totalMinutes: the total screen time shown at the top, converted to minutes (e.g. "4 h 12 min" → 252). null if not visible.\n' +
       '- apps: every individual app or website listed with its time, converted to minutes, with the name exactly as displayed.\n' +
@@ -69,13 +74,21 @@ const KINDS = {
   },
   trainheroic: {
     schema: WorkoutSchema,
-    prompt: 'This is a screenshot of a workout from the TrainHeroic app. Extract every exercise in the order shown, ' +
-      'with each of its sets: reps, weight and the weight unit (kg or lb) if shown. Use null for values that are not shown. ' +
-      'Keep exercise names exactly as displayed. Do not invent sets that are not visible.'
+    prompt: 'These are screenshots of one workout from the TrainHeroic app. There may be several images and they can overlap ' +
+      '(scrolled list, or one image per exercise): list each exercise only once, in workout order.\n' +
+      'durationMinutes: the MINUTES value of the session summary; totalWeight and totalWeightUnit: its KG (or LB) total. null if not visible.\n' +
+      'For each exercise give its name exactly as displayed (without the block label like A1, B or C2) and the sets actually done:\n' +
+      '- In the workout overview a line like "5,5,3,2 @ 84,87,90,93kg" means 4 sets: 5×84, 5×87, 3×90, 2×93; "3 x 4 @ 70,75,80kg" means 3 sets of 4 reps at 70, 75 and 80 kg; "3 x 30s" means 3 sets of 30 seconds; "3 x 30s @ 10kg" means 3 sets of 30 seconds with 10 kg.\n' +
+      '- In an exercise detail screen, read only the Sets table (the Reps, Kg or s input boxes).\n' +
+      '- Never use LAST, Working max, Goal, PR, the planned "Reps / Tempo / Rest / Time" text or the REPS and KG totals at the top.\n' +
+      '- For each set: reps, seconds for timed sets, weight and its unit (kg or lb) if shown; null for anything not shown. "each leg" or "each side" does not change the numbers.\n' +
+      '- A warm-up or prep block written as free text (e.g. "Warm Up - ...", RPE, rounds, many sub-exercises like A1 A2 A3) is one entry: its title as the name and no sets. Do not list its sub-exercises.\n' +
+      'Do not invent sets that are not visible.'
   }
 };
 
 const MEDIA_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const MAX_IMAGES = 6;
 
 async function countAiCall(uid) {
   const ref = rootRef(uid).collection('meta').doc('ai');
@@ -93,9 +106,12 @@ async function countAiCall(uid) {
 export const readScreenshot = onCall({ secrets: [ANTHROPIC_API_KEY], timeoutSeconds: 90, memory: '512MiB' }, async req => {
   const uid = requireOwner(req);
   const { kind, image, mediaType } = req.data || {};
+  // víc screenshotů najednou jde v jednom volání (images), starší frontend posílá jeden (image)
+  const images = Array.isArray(req.data?.images) ? req.data.images : [image];
   const cfg = KINDS[kind];
   if (!cfg) throw new HttpsError('invalid-argument', 'Neznámý typ screenshotu.');
-  if (typeof image !== 'string' || !image || image.length > 7_000_000) throw new HttpsError('invalid-argument', 'Chybí obrázek nebo je moc velký.');
+  if (images.length > MAX_IMAGES) throw new HttpsError('invalid-argument', 'Najednou jde poslat nejvíc ' + MAX_IMAGES + ' screenshotů.');
+  if (!images.every(i => typeof i === 'string' && i) || images.reduce((n, i) => n + i.length, 0) > 9_000_000) throw new HttpsError('invalid-argument', 'Chybí obrázek nebo jsou moc velké.');
   if (!MEDIA_TYPES.includes(mediaType)) throw new HttpsError('invalid-argument', 'Nepodporovaný formát obrázku.');
   if (!(await countAiCall(uid))) throw new HttpsError('resource-exhausted', 'Dnešní limit čtení screenshotů je vyčerpaný.');
 
@@ -109,7 +125,7 @@ export const readScreenshot = onCall({ secrets: [ANTHROPIC_API_KEY], timeoutSeco
       messages: [{
         role: 'user',
         content: [
-          { type: 'image', source: { type: 'base64', media_type: mediaType, data: image } },
+          ...images.map(data => ({ type: 'image', source: { type: 'base64', media_type: mediaType, data } })),
           { type: 'text', text: cfg.prompt }
         ]
       }]
@@ -130,7 +146,8 @@ export const readScreenshot = onCall({ secrets: [ANTHROPIC_API_KEY], timeoutSeco
   if (kind === 'screentime') {
     return { ...out, socialMinutes: socialMinutes(out.apps) };
   }
-  return { exercises: out.exercises.map(e => ({ name: e.name, sets: toKgSets(e.sets) })) };
+  const totalKg = out.totalWeight === null ? null : toKgSets([{ weight: out.totalWeight, unit: out.totalWeightUnit }])[0].weight;
+  return { durationMinutes: out.durationMinutes, totalKg, exercises: out.exercises.map(e => ({ name: e.name, sets: toKgSets(e.sets) })) };
 });
 
 // ==================== Web push ====================

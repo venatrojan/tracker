@@ -72,6 +72,13 @@ Odhad: Haiku 5.5 stojí 0,10 USD za milion vstupních tokenů, jeden screenshot 
 Notifikace: ráno v nastavený čas (výchozí 9:00), jen když ještě není vyplněný pocit; večer (výchozí 22:00),
 jen když není uložený check-in. V check-inu jde dát „Připomenout za hodinu“.
 
+## Po změně funkcí (17. 12. 2026)
+
+- [ ] Znovu nasadit funkce kvůli čtení víc screenshotů najednou (TrainHeroic a čas u obrazovky):
+  ```bash
+  cd tracker && git pull && firebase deploy --only functions:tracker
+  ```
+
 ## E. Whoop (až bude náramek)
 
 14. [Whoop Developer Dashboard](https://developer-dashboard.whoop.com) → přihlásit se Whoop účtem → Create Team → **Create App**:
