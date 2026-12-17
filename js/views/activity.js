@@ -70,7 +70,7 @@ VIEWS.activity = {
         </div>
         ${chipHtml('afClean', 'cleanSheet', 'Čisté konto', a.cleanSheet, 'id="af_clean"')}
         <div class="stack-8"><span class="t-muted">Hodnocení výkonu</span>${scaleHtml('afSet', 'rating', 10, a.rating || null)}</div>
-        <div class="stack-8"><span class="t-muted">Jak ses cítil</span>${scaleHtml('afSet', 'feeling', 5, a.feeling || null)}</div>
+        <div class="stack-8"><span class="t-muted">Jak ses cítil</span>${scaleHtml('afSet', 'feeling', 10, a.feeling || null)}</div>
         ${note}`;
     }
 
@@ -117,10 +117,19 @@ VIEWS.activity = {
     });
     viewRoot.querySelectorAll('[data-field]').forEach(el => {
       el.addEventListener('input', () => {
+        const prevThem = r.draft.scoreThem;
         r.draft[el.dataset.field] = el.value;
-        // čisté konto se samo nastaví podle inkasovaných gólů, dokud ho neopravíš ručně
-        if (el.dataset.field === 'conceded' && !r.draft.cleanSheetManual) {
-          const c = parseNum(el.value);
+        // inkasované góly se předvyplní z gólů soupeře (ručně jen po střídání),
+        // čisté konto podle inkasovaných, dokud je neopravíš ručně
+        const f = el.dataset.field;
+        if (f === 'conceded') r.draft.concededManual = true;
+        const concededEmpty = r.draft.conceded == null || r.draft.conceded === '' || String(r.draft.conceded) === String(prevThem ?? '');
+        if (f === 'scoreThem' && !r.draft.concededManual && concededEmpty) {
+          r.draft.conceded = el.value;
+          document.getElementById('af_conceded').value = el.value;
+        }
+        if ((f === 'conceded' || f === 'scoreThem') && !r.draft.cleanSheetManual) {
+          const c = parseNum(r.draft.conceded);
           r.draft.cleanSheet = c === 0;
           const chip = document.getElementById('af_clean');
           chip.classList.toggle('selected', r.draft.cleanSheet);
@@ -184,7 +193,8 @@ ACTIONS.afSave = () => {
       conceded: parseNum(a.conceded),
       cleanSheet: !!a.cleanSheet,
       rating: a.rating || null,
-      feeling: a.feeling || null
+      feeling: a.feeling || null,
+      feelingScale: 10
     });
   }
   const records = rec.type === 'gym' ? newRecords(rec) : [];

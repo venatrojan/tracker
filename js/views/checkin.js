@@ -148,7 +148,7 @@ const CI_STEPS = {
     summary: () => {
       const s = getDay(ui.date).screenTime;
       if (!s) return 'Bez screenshotu';
-      return 'Sociální sítě ' + (s.socialMin ?? '–') + ' min, celkem ' + (s.totalMin !== null && s.totalMin !== undefined ? fmtMinutes(s.totalMin) : '–');
+      return 'Sociální sítě ' + (s.socialMin ?? '–') + ' z ' + fmtNum(store.settings.goals.socialMin) + ' min, celkem ' + (s.totalMin !== null && s.totalMin !== undefined ? fmtMinutes(s.totalMin) : '–');
     },
     controls: () => {
       const st = ui.ci.st;
@@ -158,7 +158,7 @@ const CI_STEPS = {
         const apps = (r.apps || []).slice(0, 8).map(a => a.name + ' ' + a.minutes + ' min').join(', ');
         return `${r.period === 'week' ? '<p class="t-danger">Vypadá to na týdenní přehled, zkontroluj čísla.</p>' : ''}
           <div class="grid-2">
-            ${fieldHtml('stSocial', 'Sociální sítě (min)', `<input id="stSocial" class="input t-mono" type="text" inputmode="numeric" value="${esc(r.socialMin ?? '')}">`)}
+            ${fieldHtml('stSocial', 'Sociální sítě (limit ' + fmtNum(store.settings.goals.socialMin) + ' min)', `<input id="stSocial" class="input t-mono" type="text" inputmode="numeric" value="${esc(r.socialMin ?? '')}">`)}
             ${fieldHtml('stTotal', 'Celkem (min)', `<input id="stTotal" class="input t-mono" type="text" inputmode="numeric" value="${esc(r.totalMin ?? '')}">`)}
           </div>
           ${apps ? `<p class="t-muted">${esc(apps)}</p>` : ''}
@@ -231,7 +231,7 @@ const CI_STEPS = {
       const nextGoals = getWeek(next).goals || [];
       const sugg = ((wk.summary || {}).goals || []).filter(t => !nextGoals.some(g => g.title === t));
       const full = nextGoals.length >= MAX_WEEK_GOALS;
-      return `<p class="t-muted">Checklist ${s.pct === null ? '–' : s.pct} %, posilovna ${s.gym} z 3.</p>
+      return `<p class="t-muted">Checklist ${s.pct === null ? '–' : s.pct} %, posilovna ${s.gym} z ${fmtNum(store.settings.goals.gymWeek)}.</p>
         ${wk.summary ? `<p>${esc(wk.summary.text)}</p>` : ''}
         ${ui.summaryBusy === mon ? '<p class="t-muted" role="status">Shrnuju týden…</p>' : ''}
         ${ui.summaryError ? `<p class="t-danger">${esc(ui.summaryError)}</p>` : ''}

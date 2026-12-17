@@ -279,6 +279,9 @@ input[type="time"].input { font-variant-numeric: tabular-nums; -webkit-appearanc
 .wk-cell.on { background-color: var(--text); }
 .wk-cell.none { background-color: transparent; border: 1px solid var(--line); }
 .wk-cell.twice { background-color: transparent; border: 2px solid var(--danger); }
+.wk-legend { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.wk-legend-item { display: inline-flex; align-items: center; gap: 8px; }
+.wk-legend .wk-cell { width: 16px; height: 16px; border-radius: 4px; }
 
 /* ---- Malý sloupcový graf ---- */
 .bars { display: flex; align-items: flex-end; gap: 4px; height: 48px; }

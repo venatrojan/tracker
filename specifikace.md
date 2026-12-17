@@ -71,7 +71,7 @@ Sociální sítě v checklistu nejsou (od 17. 12. 2026), screen time se nahráv�
 
 Týdenní cíle (počítají se Po–Ne, bez denního tlaku):
 
-- Posilovna 3× týdně (z check-inu, typ aktivity = posilovna).
+- Posilovna 3× týdně (z check-inu, typ aktivity = posilovna), počet jde změnit v nastavení.
 - 1–3 vlastní cíle, které zadáš v neděli večer (třeba dopsat kapitolu 3.1 bakalářky). Nic není přednastavené. Odškrtávají se kdykoliv během týdne, neodškrtnuté se v neděli vyhodnotí jako splněno / částečně / ne.
 
 ## Úkoly
@@ -93,7 +93,7 @@ Check-in vypadá jako chat, ale ovládá se tlačítky a krátkými poli. Pro ka
 | Typ aktivity | Doplňující otázky |
 | --- | --- |
 | Fotbal – trénink | náročnost 1–10, poznámka |
-| Fotbal – zápas | soutěž (liga / pohár / přátelák), soupeř, doma/venku, výsledek, odehrané minuty, inkasované góly, čisté konto, vlastní hodnocení výkonu 1–10, jak ses cítil, poznámka |
+| Fotbal – zápas | soutěž (liga / pohár / přátelák), soupeř, doma/venku, výsledek, odehrané minuty, inkasované góly (předvyplní se z gólů soupeře), čisté konto (podle inkasovaných), vlastní hodnocení výkonu 1–10, jak ses cítil 1–10 (do 17. 12. 2026 1–5, přepočítané ×2), poznámka |
 | Posilovna | 1–2 screenshoty přehledu z TrainHeroicu najednou (AI vytáhne délku, celkem kg, cviky, série, váhy, časy), náročnost 1–10 |
 | Jiné | název, náročnost 1–10, poznámka |
 

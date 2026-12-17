@@ -7,6 +7,7 @@ document.querySelectorAll('.nav-btn').forEach(b => b.addEventListener('click', (
 
 loadLocal();
 migrateMood();
+migrateFeeling();
 history.replaceState({ depth: 0 }, '');
 
 // Otevřeno z notifikace: ?go=checkin / ?go=today / ?go=mood (Dnešek a hned výběr pocitu)

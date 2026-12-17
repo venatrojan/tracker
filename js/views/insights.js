@@ -150,7 +150,7 @@ VIEWS.gym = {
         <div class="tile"><span class="t-muted">Celkem</span><span class="t-title t-mono">${gyms.length}</span></div>
         <div class="tile"><span class="t-muted">Za týden</span><span class="t-title t-mono">${nWeeks ? fmtNum(gyms.length / nWeeks, 1) : '–'}</span></div>
       </section>
-      ${gyms.length ? `<p class="t-muted">Týdny se 3 a víc tréninky: ${[...weeks].filter(w => gymCountInWeek(w) >= 3).length} z ${nWeeks}.</p>` : ''}
+      ${gyms.length ? `<p class="t-muted">Týdny se splněným cílem (${fmtNum(store.settings.goals.gymWeek)} a víc): ${[...weeks].filter(w => gymCountInWeek(w) >= store.settings.goals.gymWeek).length} z ${nWeeks}.</p>` : ''}
       <section class="stack-12">
         <h2 class="t-title">Cviky</h2>
         <p class="t-muted">Odhad maxima na 1 opakování z nejlepší série tréninku (série do 12 opakování).</p>

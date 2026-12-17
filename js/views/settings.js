@@ -6,6 +6,7 @@ const GOAL_FIELDS = [
   ['steps', 'Kroky za den', 0],
   ['socialMin', 'Sociální sítě, limit v minutách', 0],
   ['sleepH', 'Spánek, cíl v hodinách', 1],
+  ['gymWeek', 'Posilovna, tréninků za týden', 0],
   ['activityMin', 'Na aktivity kratší než (min) se check-in neptá', 0]
 ];
 
@@ -61,9 +62,9 @@ function sectionHtml(id, title, body) {
 function wipeHtml() {
   const key = ui.wipeDate || '2026-12-31';
   const c = dataUpTo(key);
-  const summary = c.days.length + ' ' + plural(c.days.length, 'den', 'dny', 'dní') + ', ' +
-    c.activities.length + ' ' + plural(c.activities.length, 'aktivita', 'aktivity', 'aktivit') + ', ' +
-    c.tasks.length + ' ' + plural(c.tasks.length, 'úkol', 'úkoly', 'úkolů');
+  const summary = [[c.days, 'den', 'dny', 'dní'], [c.activities, 'aktivita', 'aktivity', 'aktivit'], [c.tasks, 'úkol', 'úkoly', 'úkolů'],
+    [c.matches, 'zápas', 'zápasy', 'zápasů'], [c.weeks, 'týden s cíli', 'týdny s cíli', 'týdnů s cíli']]
+    .filter(([l]) => l.length).map(([l, ...f]) => l.length + ' ' + plural(l.length, ...f)).join(', ');
   return `<div class="stack-12 wipe">
     <span class="t-bold">Smazat data</span>
     <p class="t-muted">Smaže dny, aktivity, úkoly, zápasy a cíle týdnů do zvoleného dne včetně. Nastavení a Kávový deník zůstanou.</p>
@@ -74,7 +75,7 @@ function wipeHtml() {
           <button type="button" class="btn btn-sec" data-act="wipeCancel">Zrušit</button>
           <button type="button" class="btn btn-sec btn-danger-outline" data-act="wipeDo">Smazat</button>
         </div>`
-      : `<button type="button" class="btn btn-sec btn-full btn-danger-outline" data-act="wipeAsk"${c.days.length + c.activities.length + c.tasks.length ? '' : ' disabled'}>Smazat data</button>`}
+      : `<button type="button" class="btn btn-sec btn-full btn-danger-outline" data-act="wipeAsk"${Object.values(c).some(x => x.length) ? '' : ' disabled'}>Smazat data</button>`}
   </div>`;
 }
 
