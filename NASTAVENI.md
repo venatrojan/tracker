@@ -94,7 +94,7 @@ jen když není uložený check-in. V check-inu jde dát „Připomenout za hodi
   ```
 - [x] Přehledy → Rozpis zápasů: vyplnit svůj tým a nahrát screenshoty rozpisu (is.fotbal nebo Flashscore, příprava).
 
-## F. Widgety na ploše (Scriptable)
+## F. Widgety na ploše (Scriptable) (hotovo 17. 12. 2026)
 
 iOS nedovolí widget webové appce, proto widgety kreslí aplikace Scriptable (zdarma). Skripty jsou ve složce `widgety/`.
 
@@ -106,17 +106,21 @@ iOS nedovolí widget webové appce, proto widgety kreslí aplikace Scriptable (z
   ```bash
   cd tracker && git pull && firebase deploy --only functions:tracker
   ```
-- [ ] Na iPhonu nainstalovat [Scriptable](https://apps.apple.com/app/scriptable/id1405459188).
-- [ ] Pro každý soubor z `widgety/` (`tracker-kruhy.js`, `tracker-kroky.js`, `tracker-checklist.js`): ve Scriptable + vpravo nahoře,
+- [x] Na iPhonu nainstalovat [Scriptable](https://apps.apple.com/app/scriptable/id1405459188).
+- [x] Pro každý soubor z `widgety/` (`tracker-kruhy.js`, `tracker-kroky.js`, `tracker-checklist.js`): ve Scriptable + vpravo nahoře,
   vložit celý obsah souboru (na GitHubu tlačítko Raw, označit vše, kopírovat), nahoře přejmenovat (např. Tracker kruhy), Hotovo.
-- [ ] Jednou spustit kterýkoliv skript přímo ve Scriptable a vložit token. Uloží se do Klíčenky, ostatní skripty ho sdílí.
-- [ ] Na ploše podržet prst → Upravit → Přidat widget → Scriptable → zvolit velikost → na widgetu podržet → Upravit widget → Script:
+- [x] Jednou spustit kterýkoliv skript přímo ve Scriptable a vložit token. Uloží se do Klíčenky, ostatní skripty ho sdílí.
+- [x] Na ploše podržet prst → Upravit → Přidat widget → Scriptable → zvolit velikost → na widgetu podržet → Upravit widget → Script:
   - Tracker kruhy: malý
   - Tracker kroky: malý, nebo kulatý na zamčenou obrazovku
   - Tracker checklist: malý nebo střední (střední ukazuje i hodnoty)
 
 Widgety se obnovují zhruba po 15 minutách (kdy přesně, rozhoduje iOS). Klepnutí otevře tracker v Safari.
 Whoop hodnoty budou „–“, dokud nebude napojený Whoop (sekce E).
+- [ ] Znovu nasadit funkce kvůli checklistu bez sociálních sítí:
+  ```bash
+  cd tracker && git pull && firebase deploy --only functions:tracker
+  ```
 
 ## E. Whoop (až bude náramek)
 
