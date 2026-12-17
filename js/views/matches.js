@@ -23,7 +23,6 @@ VIEWS.matches = {
     const t = todayKey();
     const all = matchesSorted();
     const next = all.filter(m => m.date >= t);
-    const past = all.filter(m => m.date < t).reverse().slice(0, 10);
 
     if (r.review) {
       return `<div class="stack-20">
@@ -55,7 +54,6 @@ VIEWS.matches = {
         <h2 class="t-title">Nadcházející</h2>
         ${next.length ? next.map(m => matchRowHtml(m, 'matchEdit')).join('') : '<p class="t-muted">Zatím nic.</p>'}
       </section>
-      ${past.length ? `<section class="stack-8"><h2 class="t-title">Odehrané</h2>${past.map(m => matchRowHtml(m, 'matchEdit')).join('')}</section>` : ''}
     </div>`;
   },
   bind(r) {

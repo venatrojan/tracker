@@ -30,7 +30,7 @@ try {
 const LS_KEY = 'tracker_data_v1';
 
 const DEFAULT_SETTINGS = {
-  goals: { steps: 10000, socialMin: 120, sleepH: 8, activityMin: 20 },
+  goals: { steps: 10000, socialMin: 120, sleepH: 8, gymWeek: 3, activityMin: 20 },
   customTags: [], // [{ id, name }]
   team: '',       // vlastní tým, podle něj AI v rozpisu pozná soupeře a doma/venku
   notify: { morning: '09:00', evening: '22:00' }
@@ -165,6 +165,13 @@ function updateDay(key, patch) {
 function migrateMood() {
   Object.values(store.days).forEach(d => {
     if (d.mood && d.moodScale !== 10) updateDay(d.date, { mood: Math.min(10, d.mood * 2), moodScale: 10 });
+  });
+}
+
+// Pocit po zápase byl do 17. 12. 2026 na škále 1–5, teď 1–10: staré hodnoty ×2 (jednou, značka feelingScale)
+function migrateFeeling() {
+  Object.values(store.activities).forEach(a => {
+    if (a.feeling && a.feelingScale !== 10) saveActivity({ ...a, feeling: Math.min(10, a.feeling * 2), feelingScale: 10 });
   });
 }
 
@@ -389,6 +396,7 @@ function applySnapshot(col, snap) {
   if (!snap.metadata.fromCache && sync.status !== 'error') sync.status = 'synced';
   if (changed) saveLocal();
   if (changed && col === 'days') migrateMood();
+  if (changed && col === 'activities') migrateFeeling();
   notifyChange(changed ? 'remote' : 'sync');
 }
 

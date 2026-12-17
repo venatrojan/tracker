@@ -72,6 +72,7 @@ function weekStats(mon) {
     recovery: avg(w.map(x => x.recovery)),
     steps: avg(w.map(x => x.steps)),
     mood: avg(keys.map(k => getDay(k).mood)),
+    social: keys.map(k => (getDay(k).screenTime || {}).socialMin).filter(v => v !== null && v !== undefined),
     bed: beds.length >= 3 ? { avg: bedHm(bedAvg), sd: Math.round(bedSd), n: beds.length } : null
   };
 }
@@ -84,7 +85,9 @@ function gridHtml(s) {
     const word = v === null ? 'bez hodnocení' : v ? 'splněno' : 'nesplněno';
     return `<span class="wk-cell ${cls}" role="img" aria-label="${esc(WEEK_ROWS[r.k] + ', ' + WD_SHORT[i] + ': ' + word)}"></span>`;
   }).join('')}`).join('');
-  return `<div class="wk-grid t-muted">${head}</div><div class="wk-grid">${body}</div>`;
+  const legend = [['on', 'splněno'], ['off', 'nesplněno'], ['twice', 'dvakrát po sobě'], ['none', 'bez dat']]
+    .map(([c, l]) => `<span class="wk-legend-item"><span class="wk-cell ${c}" aria-hidden="true"></span>${l}</span>`).join('');
+  return `<div class="wk-grid t-muted">${head}</div><div class="wk-grid">${body}</div><div class="wk-legend t-muted">${legend}</div>`;
 }
 
 function statRow(label, value) {
@@ -92,10 +95,14 @@ function statRow(label, value) {
 }
 
 function weekNumbersHtml(s) {
-  const rows = [statRow('Posilovna', s.gym + ' z 3')];
+  const rows = [statRow('Posilovna', s.gym + ' z ' + fmtNum(store.settings.goals.gymWeek))];
   if (s.sleepMin !== null) rows.push(statRow('Spánek průměr', fmtSleep(Math.round(s.sleepMin))));
   if (s.recovery !== null) rows.push(statRow('Recovery průměr', fmtNum(s.recovery) + ' %'));
   if (s.steps !== null) rows.push(statRow('Kroky průměr', fmtNum(Math.round(s.steps / 10) * 10)));
+  if (s.social.length) {
+    const lim = store.settings.goals.socialMin;
+    rows.push(statRow('Sociální sítě', fmtNum(avg(s.social)) + ' min, ' + s.social.filter(v => v <= lim).length + ' z ' + s.social.length + ' dní v limitu'));
+  }
   if (s.mood !== null) rows.push(statRow('Ranní pocit průměr', fmtNum(s.mood, 1) + ' z 10'));
   if (s.bed) rows.push(statRow('Usínání', 'kolem ' + s.bed.avg + ', ±' + s.bed.sd + ' min'));
   return `<section class="card stack-12"><h2 class="t-title">Týden v číslech</h2><div class="check-list">${rows.join('')}</div></section>`;
@@ -139,20 +146,11 @@ function summaryCardHtml(mon) {
   </section>`;
 }
 
-function matchLine(m) {
-  const parts = [fmtDay(m.date) + (m.time ? ' ' + m.time : ''), m.opponent || 'soupeř?'];
-  if (m.venue) parts.push(m.venue === 'home' ? 'doma' : 'venku');
-  return parts.join(', ');
-}
-
-function matchesCardHtml() {
-  const t = todayKey();
-  const next = matchesSorted().filter(m => m.date >= t).slice(0, 3);
-  return `<section class="card stack-12">
-    <h2 class="t-title">Zápasy</h2>
-    ${next.length ? `<div class="check-list">${next.map(m => `<div class="check-row"><span class="check-text">${esc(matchLine(m))}</span></div>`).join('')}</div>` : '<p class="t-muted">Žádné nadcházející zápasy.</p>'}
-    <button type="button" class="btn btn-sec btn-full" data-act="openMatches">Rozpis zápasů</button>
-  </section>`;
+// Řádek se zápasy v seznamu pod přehledy: nejbližší zápas z rozpisu
+function matchesRowHtml() {
+  const next = matchesSorted().find(m => m.date >= todayKey());
+  const sub = next ? 'Další: ' + (next.opponent || 'soupeř?') + ', ' + matchWhen(next) : 'Žádné nadcházející, nahrát rozpis';
+  return `<button type="button" class="list-row" data-act="openMatches"><span class="t-bold">Rozpis zápasů</span><span class="t-muted">${esc(sub)}</span></button>`;
 }
 
 VIEWS.stats = {
@@ -184,8 +182,8 @@ VIEWS.stats = {
       ${weekNumbersHtml(s)}
       ${goalsCardHtml(mon)}
       ${summaryCardHtml(mon)}
-      ${matchesCardHtml()}
       <section class="stack-8">
+        ${matchesRowHtml()}
         <button type="button" class="list-row" data-act="openGoalie"><span class="t-bold">Brankář</span><span class="t-muted">Sezóna, čistá konta, hodnocení</span></button>
         <button type="button" class="list-row" data-act="openGym"><span class="t-bold">Posilovna</span><span class="t-muted">Vývoj vah a osobní rekordy</span></button>
         <button type="button" class="list-row" data-act="openYear"><span class="t-bold">Rok</span><span class="t-muted">Heatmapa a měsíční průměry</span></button>
@@ -256,7 +254,7 @@ function weekPayload(mon) {
   });
   return {
     week: mon,
-    goals: { checklistPct: s.pct, gym: s.gym, gymGoal: 3, sleepGoalH: store.settings.goals.sleepH, stepsGoal: store.settings.goals.steps, socialLimitMin: store.settings.goals.socialMin },
+    goals: { checklistPct: s.pct, gym: s.gym, gymGoal: store.settings.goals.gymWeek, sleepGoalH: store.settings.goals.sleepH, stepsGoal: store.settings.goals.steps, socialLimitMin: store.settings.goals.socialMin },
     missedTwice: s.twice,
     weekGoals: (getWeek(mon).goals || []).map(g => ({ title: g.title, done: !!g.done, result: g.result || null })),
     averages: { sleepMin: s.sleepMin, recovery: s.recovery, steps: s.steps, mood: s.mood, bedtime: s.bed },
