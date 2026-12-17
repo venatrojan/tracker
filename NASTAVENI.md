@@ -7,13 +7,15 @@ Kroky, které musí udělat Václav sám (účty, platby, klíče). Hotové krok
 - [x] Firestore pravidla: blok pro `tracker/{uid}` přidán (17. 12. 2026), Kávový deník funguje dál.
 - [x] Tracker na ploše iPhonu, přihlášení stejným účtem jako Kávový deník.
 - [x] Nasazení funkcí, kroky 6–10 (17. 12. 2026): klíče ve Firebase secrets, všechny 4 funkce běží na Node.js 24, staré obrazy se mažou po 1 dni.
+- [x] Firebase Blaze s rozpočtem 1 USD a Claude API s měsíčním limitem 5 USD (17. 12. 2026).
+- [x] Na iPhonu vyzkoušená zkušební notifikace a čtení screenshotu, `notifyTick` běží podle plánu (17. 12. 2026).
 
 ## Zbývá (fáze 2)
 
 Kód je v repu (`functions/` = Cloud Functions, frontend volá funkce v regionu `europe-west1`).
 Klíče nikdy neposílej do chatu ani do repa, jen do Firebase secrets.
 
-## A. Firebase Blaze a rozpočet
+## A. Firebase Blaze a rozpočet (hotovo 17. 12. 2026)
 
 1. [Firebase konzole](https://console.firebase.google.com) → projekt **kavovy-denik-b303c** → vlevo dole tarif Spark → **Upgrade** → Blaze → vybrat nebo založit fakturační účet (karta).
 2. [Google Cloud Billing](https://console.cloud.google.com/billing) → **Budgets & alerts** → Create budget:
@@ -22,7 +24,7 @@ Klíče nikdy neposílej do chatu ani do repa, jen do Firebase secrets.
 
 Při tomhle objemu by se mělo všechno vejít do bezplatných limitů (asi 3 000 spuštění funkcí měsíčně, 1 naplánovaná úloha).
 
-## B. Claude API
+## B. Claude API (hotovo 17. 12. 2026)
 
 3. [Claude Console](https://platform.claude.com) → Billing → dobít kredit (minimum je pár dolarů).
 4. Settings → **Limits** → měsíční limit útraty **5 USD**.
@@ -61,7 +63,7 @@ Odhad: Haiku 5.5 stojí 0,10 USD za milion vstupních tokenů, jeden screenshot 
     Cloud Scheduler, Secret Manager…), potvrď. Na otázku o čištění starých obrazů kontejnerů odpověz ano (1 den).
     Nasazuje se jen codebase `tracker`, Firestore pravidla se nemění.
 
-## D. Na iPhonu
+## D. Na iPhonu (hotovo 17. 12. 2026)
 
 11. Otevři Tracker z plochy (sám se načte v nové verzi).
 12. Nastavení → **Zapnout notifikace** → Povolit → **Zkušební**. Do pár sekund má přijít notifikace.

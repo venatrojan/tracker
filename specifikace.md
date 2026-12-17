@@ -170,11 +170,12 @@ K 1. 1. musí běžet všechno, co sbírá data. Přehledy mohou přijít v ledn
 
 **Fáze 2 – Whoop a AI (Vánoce až 31. 12.)**
 
-- [ ] Přechod na tarif Blaze s upozorněním na rozpočet, registrace aplikace na Whoop Developer Platform, OAuth v Cloud Functions
+- [x] Přechod na tarif Blaze s upozorněním na rozpočet
+- [ ] Registrace aplikace na Whoop Developer Platform, OAuth v Cloud Functions
 - [ ] Stahování recovery, spánku, cyklů (kroky) a tréninků, automatické odškrtávání
 - [ ] Check-in se ptá na tréninky z Whoopu
-- [ ] AI čtení screenshotů (screen time, TrainHeroic) s potvrzením – nasazeno, zbývá vyzkoušet na iPhonu (`NASTAVENI.md`, část D)
-- [ ] Notifikace ráno a večer – nasazeno, zbývá vyzkoušet na iPhonu (`NASTAVENI.md`, část D)
+- [x] AI čtení screenshotů (screen time, TrainHeroic) s potvrzením
+- [x] Notifikace ráno a večer
 - [ ] Ověření: 2–3 dny reálného používání na telefonu před 1. 1.
 
 **Fáze 3 – přehledy (leden a dál)**
