@@ -60,7 +60,9 @@ Platí, dokud je Václav nezmění. Při změně uprav i tenhle seznam.
 - Firestore pravidla (přidal Václav): `match /tracker/{uid}/{document=**} { allow read, write: if request.auth != null && request.auth.uid == uid; }`
 - Nejdřív lokálně (`localStorage` `tracker_data_v1`), zápisy bez přihlášení čekají ve frontě a po přihlášení
   se odešlou. Při konfliktu vyhrává vyšší `updatedAt`.
-- Den začíná ve 4:00 (`DAY_START_HOUR`). Zpětně jde vyplnit 2 dny (Předevčírem, Včera, Dnes).
+- Den začíná ve 4:00 (`DAY_START_HOUR`). Dnešek ukazuje vždy jen dnešek. Check-in má pilulku s dnem a kalendář
+  v panelu zespodu (měsíc a rok přes `input type=month`, tečka u dnů s check-inem). Upravit jde dnešek a 2 dny
+  zpátky (`dayEditable`), starší dny jen ke čtení.
 - Štítky místo (Praha, Liberec, cesta), partner a zkouškové se přenášejí do dalších dnů, dokud se nezmění.
 - Spodní lišta Dnešek | Úkoly | Check-in, Nastavení je podobrazovka z ikonky vpravo nahoře na Dnešku.
 - Pocit 1–10 (`moodScale: 10`, starší 1–5 přepočítá `migrateMood`). Notifikace otevírá `?go=mood`.

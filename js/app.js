@@ -123,13 +123,6 @@ function toast(msg) {
 
 // ---- Sdílené kousky HTML ----
 
-// Přepínač dne: předevčírem / včera / dnes (doplnit jde 2 dny zpětně)
-function dateSegHtml() {
-  const t = todayKey();
-  const opts = [[addDays(t, -2), 'Předevčírem'], [addDays(t, -1), 'Včera'], [t, 'Dnes']];
-  return segHtml('date', null, opts, ui.date);
-}
-
 // Segmentový přepínač; act = akce, key = data-k, opts = [[hodnota, popisek]]
 function segHtml(act, key, opts, value) {
   return `<div class="seg" role="radiogroup" style="--n:${opts.length}">
@@ -154,8 +147,12 @@ function dayWord(key) {
   const t = todayKey();
   if (key === t) return 'dnes';
   if (key === addDays(t, -1)) return 'včera';
-  return 'předevčírem';
+  if (key === addDays(t, -2)) return 'předevčírem';
+  return fmtDay(key);
 }
+
+// Upravovat jde dnešek a 2 dny zpátky, starší dny jsou jen ke čtení
+function dayEditable(key) { return key >= addDays(todayKey(), -2) && key <= todayKey(); }
 
 const CHECK_ICON = '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>';
 

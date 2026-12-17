@@ -55,6 +55,8 @@ Ruční vstup je jen ráno (pocit) a večer (check-in). Všechno ostatní se dop
 
 Nevyplněný den jde doplnit 2 dny zpětně. Potom se uzavře jako „bez záznamu“ a statistiky ho ignorují, nepočítá se jako nesplněný.
 
+Dnešek ukazuje vždy jen dnešek. V check-inu je nahoře pilulka s vybraným dnem, klepnutí otevře kalendář v panelu zespodu: měsíc po dnech, tečka u dnů s uloženým check-inem, budoucí dny ztlumené. Klepnutí na měsíc a rok otevře systémové kolečko (jde skočit i do let bez dat). Starší dny než 2 zpátky se ukážou jen ke čtení: odpovědi z check-inu, Whoop a checklist toho dne.
+
 ## Denní checklist a týdenní cíle
 
 Denní checklist má pět položek: tři se odškrtnou samy (nedají se odkliknout, vpravo je naměřená hodnota), dvě ťuknutím. Cíle a limity jdou změnit v nastavení bez úprav kódu.
@@ -180,6 +182,7 @@ K 1. 1. musí běžet všechno, co sbírá data. Přehledy mohou přijít v ledn
 
 - [x] Repozitář, Firebase projekt, přihlášení, PWA na ploše iPhonu
 - [x] Obrazovka Dnešek: checklist, ranní pocit, hlavní věc dne
+- [x] Kalendář v check-inu místo přepínače Předevčírem / Včera / Dnes, historie jen ke čtení
 - [x] Úpravy 17. 12.: úkoly s termínem místo hlavní věci dne, pocit 1–10 z notifikace, Whoop dlaždice, nastavení pod ikonkou, smazání dat do dne
 - [x] Večerní check-in bez Whoopu: ruční aktivity, suplementy, kofein, alkohol, štítky s přenášením
 - [x] Nastavení cílů a štítků

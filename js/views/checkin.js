@@ -216,12 +216,30 @@ const CI_STEPS = {
   }
 };
 
+// Starší den jen ke čtení: odpovědi z check-inu, Whoop a checklist toho dne
+const CI_LABELS = { mood: 'Ranní pocit', activities: 'Aktivity', supps: 'Suplementy', caffeine: 'Kofein', alcohol: 'Alkohol', screentime: 'Čas u obrazovky', tags: 'Štítky' };
+
+function readonlyDayHtml() {
+  const d = store.days[ui.date];
+  const acts = activitiesFor(ui.date);
+  if (!d && !acts.length) return '<p class="t-muted">Bez záznamu.</p>';
+  const rows = ['mood', 'activities', 'supps', 'caffeine', 'alcohol', 'screentime', 'tags'].map(id => `
+    <div class="check-row ro-row"><span class="t-muted">${CI_LABELS[id]}</span><span class="ro-val">${esc(CI_STEPS[id].summary())}</span></div>`).join('');
+  const items = checklistItems(ui.date).map(it => checkRowHtml({ ...it, toggle: false, value: it.value || '' }));
+  return `${whoopHtml(getDay(ui.date))}
+    ${d && !d.checkinDone ? '<p class="t-muted">Check-in nebyl uložený.</p>' : ''}
+    <section class="card"><div class="check-list">${rows}</div></section>
+    <section class="card stack-12"><h2 class="t-title">Checklist</h2><div class="check-list">${items.join('')}</div></section>
+    <p class="t-muted">Starší dny jdou jen prohlížet, upravit jde dnešek a 2 dny zpátky.</p>`;
+}
+
 VIEWS.checkin = {
   title: 'Check-in',
   render() {
+    if (!dayEditable(ui.date)) return `<div class="stack-20">${dateBarHtml()}${readonlyDayHtml()}</div>`;
     const ci = ciEnsure();
     const d = getDay(ui.date);
-    let html = `<div class="stack-20">${dateSegHtml()}`;
+    let html = `<div class="stack-20">${dateBarHtml()}`;
     if (ui.date === todayKey() && !d.checkinDone && cloudReady() && pushEnabledHere()) {
       html += '<button type="button" class="btn btn-link" data-act="snooze">Připomenout za hodinu</button>';
     }
@@ -251,6 +269,7 @@ VIEWS.checkin = {
   bind() {
     loadCoffeeDiary();
     const ci = ui.ci;
+    if (!ci || ci.date !== ui.date) return;
     const up = viewRoot.querySelector('[data-upload="screentime"]');
     if (up) up.addEventListener('change', () => { if (up.files.length) uploadScreenTime(ci, up.files); });
     if (ci.animate === null) return;

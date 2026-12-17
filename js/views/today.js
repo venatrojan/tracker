@@ -85,7 +85,7 @@ function tasksCardHtml() {
 VIEWS.today = {
   title: 'Dnešek',
   render() {
-    const key = ui.date;
+    const key = todayKey(); // Dnešek je vždy dnešek, starší dny jsou v check-inu
     const d = getDay(key);
     const items = checklistItems(key);
     const known = items.filter(i => i.done !== null);
@@ -93,11 +93,10 @@ VIEWS.today = {
     const gym = gymCountInWeek(key);
 
     return `<div class="stack-20">
-      ${dateSegHtml()}
       <p class="t-muted">${esc(fmtDay(key))}</p>
       ${whoopHtml(d)}
       ${moodCardHtml(d)}
-      ${key === todayKey() ? tasksCardHtml() : ''}
+      ${tasksCardHtml()}
 
       <section class="card stack-12">
         <div class="row-between">
@@ -129,11 +128,11 @@ VIEWS.today = {
   }
 };
 
-ACTIONS.mood = d => { updateDay(ui.date, { mood: Number(d.v), moodScale: 10, moodAt: Date.now() }); render(); };
+ACTIONS.mood = d => { updateDay(todayKey(), { mood: Number(d.v), moodScale: 10, moodAt: Date.now() }); render(); };
 ACTIONS.taskToggle = d => { toggleTask(d.id); render(); };
 ACTIONS.toggle = d => {
-  const day = getDay(ui.date);
-  updateDay(ui.date, { [d.k]: !(day[d.k] === true) });
+  const day = getDay(todayKey());
+  updateDay(todayKey(), { [d.k]: !(day[d.k] === true) });
   render();
 };
 ACTIONS.openCheckin = () => switchRoot('checkin');

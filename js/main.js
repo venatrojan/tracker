@@ -75,7 +75,6 @@ document.addEventListener('visibilitychange', () => {
   if (t !== lastToday) {
     // přes noc se appka přepne na nový den (pokud byl vybraný „dnes“)
     if (ui.date === lastToday) { ui.date = t; ui.ci = null; }
-    if (ui.date < addDays(t, -2)) { ui.date = t; ui.ci = null; }
     lastToday = t;
     if (currentRoute().view !== 'activity') render();
   }
