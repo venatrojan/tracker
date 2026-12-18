@@ -51,3 +51,21 @@ export function seed({ end = '2028-03-01', days = 800, seedNo = 1 } = {}) {
   }
   return out;
 }
+
+// Dokumenty whoop/{den} tak, jak je zapisují Cloud Functions (pro přihlášený scénář), klíč = cesta ve Firestore
+export function seedWhoop(data, uid = 'test') {
+  const out = {};
+  Object.values(data.days).forEach(d => {
+    const w = d.whoop;
+    const start = d.date + 'T' + (w.sleepStart ? w.sleepStart.slice(11) : '23:10') + ':00+01:00';
+    out[`tracker/${uid}/whoop/${d.date}`] = { date: d.date, recovery: w.recovery, hrv: 40 + (w.recovery % 40), rhr: 48 + (w.recovery % 9),
+      sleepMin: w.sleepMin, sleepPerf: Math.min(100, Math.round(w.sleepMin / 4.8)), sleepEff: 90, sleepStart: start,
+      sleepEnd: new Date(Date.parse(start) + (w.sleepMin + 30) * 60e3).toISOString(), sleepNeedMin: 480, sleepDebtMin: 20,
+      deepMin: 90, remMin: 100, lightMin: w.sleepMin - 190, awakeMin: 30, inBedMin: w.sleepMin + 30, disturbances: 8, sleepCycles: 4,
+      sleepConsistency: 70, respRate: 15.2, spo2: 96, skinTemp: 33.4, strain: w.strain, steps: w.steps,
+      acwr: 1.05, form: 'ok', hrvAvg: 60, hrvTrend: 'up', rhrAvg: 52, rhrTrend: 'flat',
+      workouts: [{ id: 'w' + d.date, start: d.date + 'T17:00:00Z', end: d.date + 'T18:30:00Z', min: 90, sport: 'soccer', strain: 12.3, avgHr: 140, maxHr: 182,
+        zones: [5, 10, 30, 25, 15, 5], kj: 2500, distanceM: 6000 }], updatedAt: 1 };
+  });
+  return out;
+}

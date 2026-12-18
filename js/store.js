@@ -85,6 +85,7 @@ function saveLocal() {
     localStorage.setItem(LS_KEY, JSON.stringify(store));
   } catch (e) {
     console.error('Uložení lokálních dat selhalo:', e);
+    logError('Uložení lokálních dat selhalo (plné úložiště?): ' + e.message);
   }
 }
 

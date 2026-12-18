@@ -1,7 +1,7 @@
 // Falešný Firebase compat SDK pro testy (gstatic se v testech nenačítá).
 // window.__MOCK_USER = { uid } → přihlášený uživatel; data jsou jen v paměti (window.__MOCK_DB).
 (function () {
-  const db = window.__MOCK_DB = {};
+  const db = window.__MOCK_DB = Object.assign({}, window.__MOCK_SEED || {});
   const listeners = [];
   const user = window.__MOCK_USER || null;
   function docRef(path) {
