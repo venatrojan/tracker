@@ -334,6 +334,7 @@ VIEWS.checkin = {
     if (ci.step >= ci.steps.length) {
       html += `<div class="chat-step${ci.animate === ci.steps.length ? ' enter' : ''}" data-step="end">
         <p class="bubble">${d.checkinDone ? 'Check-in je uložený. Změny se ukládají průběžně.' : 'Hotovo. Stačí uložit.'}</p>
+        ${ui.date === todayKey() && bedtimeAdvice(ui.date) ? `<p class="bubble">${esc(bedtimeAdvice(ui.date))}</p>` : ''}
       </div>`;
     }
     html += '</div>';

@@ -243,6 +243,7 @@ VIEWS.sleep = {
       <div class="chips">${chipHtml('sleepExclude', 'x', 'Bez zápasů a zkouškového', exclude)}</div>
       <p class="t-muted">${nights.length} ${plural(nights.length, 'noc', 'noci', 'nocí')} s daty z Whoopu. Den se porovnává s nocí, která po něm následuje. Seřazeno podle síly vlivu.</p>
       ${bestEveningHtml(ready)}
+      ${experimentsHtml(results)}
       ${ready.filter(r => r.conf !== 'nízká').map(factorCardHtml).join('')}
       ${ready.some(r => r.conf === 'nízká') ? `<section class="card stack-12">
         <h2 class="t-title">Zatím bez jasného vlivu</h2>
@@ -262,3 +263,125 @@ VIEWS.sleep = {
 };
 ACTIONS.sleepExclude = () => { ui.sleepExclude = ui.sleepExclude === false; render(); };
 ACTIONS.openSleep = () => pushRoute('sleep');
+
+// Na konci check-inu: kdy jít spát = průměrné probuzení 7 dní − potřeba spánku podle Whoopu − průměrná doba vzhůru v posteli
+function bedtimeAdvice(key) {
+  const recent = [];
+  for (let i = 0; i < 7; i++) { const w = whoopOf(addDays(key, -i)); if (w && w.sleepEnd) recent.push(w); }
+  if (recent.length < 3) return '';
+  const wake = avg(recent.map(w => { const t = new Date(w.sleepEnd); return t.getHours() * 60 + t.getMinutes(); }));
+  const need = (whoopOf(key) || {}).sleepNeedMin || store.settings.goals.sleepH * 60;
+  const awake = avg(recent.map(w => w.awakeMin)) || 0;
+  const bed = Math.floor((((wake - need - awake) % 1440) + 1440) % 1440 / 5) * 5;
+  const n = Math.round(need);
+  return 'Na ' + (n % 60 ? fmtSleep(n) : n / 60 + ' h')  + ' spánku jdi spát do ' + pad(Math.floor(bed / 60)) + ':' + pad(bed % 60) + '.';
+}
+
+// ==================== Pokusy na 14 dní ====================
+// Spánek a recovery nocí během pokusu proti 14 nocím před ním. Návrhy u faktorů, kde zatím chybí jistota.
+const EXP_DAYS = 14;
+const EXP_IDEAS = [
+  ['coffeeLast', 'Káva jen do 14:00'],
+  ['phoneInBed', 'Telefon mimo postel'],
+  ['consistency', 'Usínat každý den ve stejný čas ±30 min'],
+  ['alcohol', 'Bez alkoholu'],
+  ['social', 'Sociální sítě pod limit'],
+  ['lateMeal', 'Poslední jídlo 3 h před spaním']
+];
+
+function expNights(from, to) {
+  const out = { sleep: [], rec: [] };
+  for (let k = from; k <= to; k = addDays(k, 1)) {
+    const w = sleepNight(k);
+    if (!w) continue;
+    out.sleep.push(w.sleepMin);
+    if (w.recovery !== null && w.recovery !== undefined) out.rec.push(w.recovery);
+  }
+  return out;
+}
+
+function expResult(x) {
+  const last = [x.end, addDays(todayKey(), -1), x.stoppedAt || '9999'].sort()[0];
+  const during = expNights(x.start, last);
+  const before = expNights(addDays(x.start, -EXP_DAYS), addDays(x.start, -1));
+  return { during, before, last };
+}
+
+function expRowsHtml(r) {
+  const fmt = v => v.sleep.length ? sleepHm(avg(v.sleep)) + (v.rec.length ? ' · ' + fmtNum(avg(v.rec)) + ' %' : '') : 'bez dat';
+  const rows = statRow('Před pokusem · ' + r.before.sleep.length, fmt(r.before)) + statRow('Během pokusu · ' + r.during.sleep.length, fmt(r.during));
+  let note = '';
+  if (r.during.sleep.length >= 5 && r.before.sleep.length >= 5) {
+    const ds = avg(r.during.sleep) - avg(r.before.sleep);
+    note = (Math.round(ds) === 0 ? 'Spánek beze změny' : 'Spánek o ' + minDiff(ds) + (ds > 0 ? ' delší' : ' kratší')) +
+      ', jistota ' + confidenceWord(tStat(r.during.sleep, r.before.sleep)) + '.';
+  }
+  return `<div class="check-list">${rows}</div>${note ? `<p>${note}</p>` : ''}`;
+}
+
+function experimentsHtml(results) {
+  const t = todayKey();
+  const list = Object.values(store.experiments).sort((a, b) => b.start.localeCompare(a.start));
+  const active = list.find(x => !x.stoppedAt && x.end >= t && x.start <= t);
+  const done = list.filter(x => x !== active);
+  let html = '';
+  if (active) {
+    const day = Math.round((parseYmd(t) - parseYmd(active.start)) / 864e5) + 1;
+    html += `<section class="card stack-12">
+      <div class="row-between"><h2 class="t-title">Pokus</h2><span class="t-muted nowrap">den ${day} z ${EXP_DAYS}</span></div>
+      <p class="t-bold">${esc(active.title)}</p>
+      ${expRowsHtml(expResult(active))}
+      <button type="button" class="btn btn-link" data-act="expStop" data-id="${esc(active.id)}">Ukončit dřív</button>
+    </section>`;
+  } else {
+    const unsure = new Set(results.filter(r => !r.ready || r.conf === 'nízká').map(r => r.f.id));
+    const ideas = EXP_IDEAS.filter(([f]) => unsure.has(f));
+    html += `<section class="card stack-12">
+      <h2 class="t-title">Pokus na ${EXP_DAYS} dní</h2>
+      <p class="t-muted">Vyzkoušej jednu změnu a appka porovná spánek s ${EXP_DAYS} dny předtím.${ideas.length ? ' Návrhy jsou u faktorů, kde zatím chybí jistota.' : ''}</p>
+      ${ideas.length ? `<div class="chips">${ideas.map(([f, l]) => chipHtml('expIdea', f, l, ui.expTitle === l)).join('')}</div>` : ''}
+      <form id="expForm" class="grid-2">
+        <input id="expTitle" class="input" type="text" maxlength="60" placeholder="Vlastní pokus" aria-label="Název pokusu" value="${esc(ui.expTitle || '')}" enterkeyhint="done">
+        <button type="submit" class="btn btn-sec">Začít dnes</button>
+      </form>
+    </section>`;
+  }
+  if (done.length) {
+    html += `<section class="card stack-12">
+      <h2 class="t-title">Hotové pokusy</h2>
+      ${done.map(x => `<div class="stack-8"><p class="t-bold">${esc(x.title)}</p><p class="t-muted">${esc(shortDay(x.start))} – ${esc(shortDay(expResult(x).last))}</p>${expRowsHtml(expResult(x))}
+        <button type="button" class="btn btn-link" data-act="expDelete" data-id="${esc(x.id)}">Smazat pokus</button></div>`).join('')}
+    </section>`;
+  }
+  return html;
+}
+
+ACTIONS.expIdea = d => {
+  const idea = EXP_IDEAS.find(([f]) => f === d.k);
+  ui.expTitle = ui.expTitle === idea[1] ? '' : idea[1];
+  ui.expFactor = ui.expTitle ? d.k : null;
+  render();
+};
+ACTIONS.expStop = d => {
+  const x = store.experiments[d.id];
+  if (x) saveExperiment({ ...x, stoppedAt: addDays(todayKey(), -1) });
+  toast('Pokus ukončený');
+  render();
+};
+ACTIONS.expDelete = d => { deleteExperiment(d.id); render(); };
+
+VIEWS.sleep.bind = () => {
+  const form = document.getElementById('expForm');
+  if (!form) return;
+  form.addEventListener('submit', e => {
+    e.preventDefault();
+    const title = document.getElementById('expTitle').value.trim();
+    if (!title) { toast('Napiš, co zkoušíš'); return; }
+    const start = todayKey();
+    saveExperiment({ title, factor: ui.expTitle === title ? ui.expFactor : null, start, end: addDays(start, EXP_DAYS - 1) });
+    ui.expTitle = '';
+    ui.expFactor = null;
+    toast('Pokus začal');
+    render();
+  });
+};

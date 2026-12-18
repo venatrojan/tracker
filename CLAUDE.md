@@ -56,7 +56,7 @@ Platí, dokud je Václav nezmění. Při změně uprav i tenhle seznam.
   globální funkce, obrazovky v registru `VIEWS`, akce přes `data-act` a `ACTIONS`.
 - Firebase compat SDK 10.12.5, přihlášení e-mailem a heslem (stejný účet jako Kávový deník), offline persistence.
 - Data pod `tracker/{uid}`: podkolekce `days/{RRRR-MM-DD}`, `activities/{id}`, `tasks/{id}`, `matches/{id}` (rozpis zápasů),
-  `weeks/{pondělí}` (cíle týdne, AI shrnutí), `push/{id}`, `meta/notify`,
+  `weeks/{pondělí}` (cíle týdne, AI shrnutí), `experiments/{id}` (pokusy), `push/{id}`, `meta/notify`,
   `meta/ai`; nastavení v kořenovém dokumentu (`settings`, `settingsUpdatedAt`).
 - Firestore pravidla (přidal Václav): `match /tracker/{uid}/{document=**} { allow read, write: if request.auth != null && request.auth.uid == uid; }`
 - Nejdřív lokálně (`localStorage` `tracker_data_v1`), zápisy bez přihlášení čekají ve frontě a po přihlášení
@@ -80,6 +80,9 @@ Platí, dokud je Václav nezmění. Při změně uprav i tenhle seznam.
 - Forma a trendy počítá `whoopTrends` při stahování a ukládá ke dni (`acwr, form` fresh/ok/high, `hrvAvg, hrvTrend, rhrAvg, rhrTrend` up/down/flat):
   strain 7 dní / 28 dní bez dneška (< 0,8 čerstvý, ≤ 1,3 OK), HRV ±5 % a tep ±2 proti průměru 30 dní. Po připojení se stáhne 30 dní.
   Na Dnešku druhá řada dlaždic, ve widgetu kruhy řádek pod kruhy.
+- Fáze 3c (`js/views/sleep.js`): den D proti noci D→D+1 (Whoop dne D+1). Faktor = skupiny, karta od 10 nocí ve dvou skupinách,
+  síla = Welchův t nejlepší vs. nejhorší skupiny, jistota nízká < 2,5 ≤ střední < 3,5 ≤ vysoká. Nízká jistota jen v souhrnu „Zatím bez jasného vlivu“.
+  Pokusy v `experiments/{id}` (`title, factor, start, end, stoppedAt`), 14 dní proti 14 dnům před. „Kdy jít spát“ na konci check-inu (`bedtimeAdvice`).
 - Kávový deník: čte se `users/{uid}` → `coffees[].brews[].createdAt`, snímek se uloží ke dni při check-inu.
 
 **Cloud Functions** (`functions/`)

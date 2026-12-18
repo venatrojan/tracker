@@ -45,6 +45,7 @@ const store = {
   tasks: {},         // id -> úkol { title, due: 'YYYY-MM-DD', done, doneAt }
   whoop: {},         // 'YYYY-MM-DD' -> data z Whoopu (zapisují jen Cloud Functions, appka je jen čte)
   matches: {},       // id -> zápas z rozpisu { date, time, opponent, competition, venue }
+  experiments: {},   // id -> pokus { title, factor, start, end: 'YYYY-MM-DD', stoppedAt }
   weeks: {},         // pondělí 'YYYY-MM-DD' -> { goals: [{ id, title, done, result }], summary: { text, goals, at } }
   settings: clone(DEFAULT_SETTINGS),
   settingsUpdatedAt: 0,
@@ -74,6 +75,7 @@ function loadLocal() {
     store.whoop = raw.whoop || {};
     store.matches = raw.matches || {};
     store.weeks = raw.weeks || {};
+    store.experiments = raw.experiments || {};
     store.settings = mergeSettings(raw.settings);
     store.settingsUpdatedAt = raw.settingsUpdatedAt || 0;
     store.dirty = raw.dirty || {};
@@ -325,6 +327,22 @@ function updateWeek(key, patch) {
   return w;
 }
 
+// ---- Pokusy na 14 dní ----
+function saveExperiment(x) {
+  const rec = { ...x, id: x.id || newId(), updatedAt: Date.now() };
+  if (!rec.createdAt) rec.createdAt = Date.now();
+  store.experiments[rec.id] = rec;
+  saveLocal();
+  cloudWrite('experiments/' + rec.id, rec);
+  return rec;
+}
+
+function deleteExperiment(id) {
+  delete store.experiments[id];
+  saveLocal();
+  cloudWrite('experiments/' + id, null);
+}
+
 // ---- Smazání dat do zvoleného dne včetně (nastavení a Kávový deník zůstávají) ----
 function dataUpTo(key) {
   return {
@@ -332,7 +350,8 @@ function dataUpTo(key) {
     activities: Object.keys(store.activities).filter(id => store.activities[id].date <= key),
     tasks: Object.keys(store.tasks).filter(id => store.tasks[id].due <= key),
     matches: Object.keys(store.matches).filter(id => store.matches[id].date <= key),
-    weeks: Object.keys(store.weeks).filter(k => k <= key)
+    weeks: Object.keys(store.weeks).filter(k => k <= key),
+    experiments: Object.keys(store.experiments).filter(id => store.experiments[id].end <= key)
   };
 }
 
@@ -451,6 +470,7 @@ function startSync() {
     }, onSyncError));
     sync.unsubs.push(root.collection('matches').onSnapshot(s => applySnapshot('matches', s), onSyncError));
     sync.unsubs.push(root.collection('weeks').onSnapshot(s => applySnapshot('weeks', s), onSyncError));
+    sync.unsubs.push(root.collection('experiments').onSnapshot(s => applySnapshot('experiments', s), onSyncError));
     sync.unsubs.push(root.onSnapshot(snap => {
       const r = snap.exists ? snap.data() : null;
       if (r && (r.settingsUpdatedAt || 0) > store.settingsUpdatedAt) {

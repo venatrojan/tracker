@@ -218,16 +218,16 @@ Přehledy dostanou vlastní záložku: Dnešek | Úkoly | Check-in | Přehledy. 
 - [x] Roční heatmapa s přepínačem metriky (checklist, recovery, pocit, spánek), klepnutí na den otevře jeho záznam
 - [x] Widgety na ploše iPhonu přes Scriptable (`widgety/`): kruhy recovery, spánek, výkon spánku a strain; kroky (i na zamčenou obrazovku); denní checklist
 
-*3c – březen a dál (až bude dost nocí)*
+*3c – březen a dál (až bude dost nocí)* – kód hotový 18. 12. 2026 v PR s Whoopem (`js/views/sleep.js`, Přehledy → Spánek a faktory), karty se ukážou od 10 nocí
 
-- [ ] Spánek a faktory: karta pro každý faktor seřazená podle síly vlivu (rozdíl ve spánku a recovery, počet nocí s faktorem a bez, jistota slovem nízká / střední / vysoká). Nahoře káva (počet a pásma času poslední: do 12, 12–15, po 15), konzistence usínání, místo a s kým; dál alkohol, screen time, konec večerního tréninku, strain a ostatní štítky. Ze srovnání jdou vyřadit zápasové dny a zkouškové
-- [ ] Konzistence usínání: spánek a recovery, když usínáš v rozmezí ±30 min od svého průměru, a když ne
-- [ ] Zpožděné účinky: zápas a těžká posilovna na noc po nich i tu další
-- [ ] Tvůj nejlepší večer: kombinace podmínek, po kterých spíš nejlíp
-- [ ] Pokusy na 14 dní (třeba káva jen do 14:00, telefon mimo postel): začátek, konec, porovnání spánku a recovery před pokusem a během něj; appka pokus nabídne u faktoru s nízkou jistotou
-- [ ] Pocit vs. Whoop
-- [ ] Na konci check-inu „Na 8 h jdi spát do 23:10“ podle potřeby spánku z Whoopu
-- [ ] Spánek a recovery dvě noci před zápasem vs. vlastní hodnocení výkonu
+- [x] Spánek a faktory: karta pro každý faktor seřazená podle síly vlivu (rozdíl ve spánku a recovery, počet nocí s faktorem a bez, jistota slovem nízká / střední / vysoká). Nahoře káva (počet a pásma času poslední: do 12, 12–15, po 15), konzistence usínání, místo a s kým; dál alkohol, screen time, konec večerního tréninku, strain a ostatní štítky. Ze srovnání jdou vyřadit zápasové dny a zkouškové
+- [x] Konzistence usínání: spánek a recovery, když usínáš v rozmezí ±30 min od svého průměru, a když ne
+- [x] Zpožděné účinky: zápas a těžká posilovna na noc po nich i tu další
+- [x] Tvůj nejlepší večer: kombinace podmínek, po kterých spíš nejlíp
+- [x] Pokusy na 14 dní (třeba káva jen do 14:00, telefon mimo postel): začátek, konec, porovnání spánku a recovery před pokusem a během něj; appka pokus nabídne u faktoru s nízkou jistotou
+- [x] Pocit vs. Whoop
+- [x] Na konci check-inu „Na 8 h jdi spát do 23:10“ podle potřeby spánku z Whoopu
+- [x] Spánek a recovery dvě noci před zápasem vs. vlastní hodnocení výkonu
 
 *Později:* regrese se všemi faktory najednou, Rok v kostce (prosinec 2027).
 
