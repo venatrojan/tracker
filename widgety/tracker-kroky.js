@@ -4,7 +4,7 @@
 
 const API = 'https://europe-west1-kavovy-denik-b303c.cloudfunctions.net/trackerWidget';
 const APP = 'https://venatrojan.github.io/tracker/';
-const C = { bg: new Color('#1D1D1F'), text: Color.white(), muted: new Color('#A1A1A6'), track: new Color('#38383A'), accent: new Color('#2997FF') };
+const C = { bg: new Color('#1D1D1F'), text: Color.white(), muted: new Color('#A1A1A6'), track: new Color('#FFFFFF', 0.18), accent: new Color('#2997FF') };
 
 // ---- společné pro všechny tři widgety ----
 function todayKey() {
@@ -98,12 +98,13 @@ if (lock) {
   s.size = new Size(60, 60);
   s.backgroundImage = progressImage(steps / goal, true, Color.white(), new Color('#FFFFFF', 0.25));
   s.layoutVertically();
-  s.centerAlignContent();
   s.addSpacer();
-  const icon = s.addImage(SFSymbol.named('figure.walk').image);
+  // svislý stack zarovnává doleva, na střed pomůžou vodorovné řádky s mezerami
+  const centered = () => { const row = s.addStack(); row.addSpacer(); const inner = row.addStack(); row.addSpacer(); return inner; };
+  const icon = centered().addImage(SFSymbol.named('figure.walk').image);
   icon.imageSize = new Size(12, 12);
   icon.tintColor = Color.white();
-  const t = s.addText(steps === null ? '–' : steps >= 1000 ? fmtNum(steps / 1000, 1) + 'k' : String(steps));
+  const t = centered().addText(steps === null ? '–' : steps >= 1000 ? fmtNum(steps / 1000, 1) + 'k' : String(steps));
   t.font = Font.semiboldSystemFont(15);
   t.minimumScaleFactor = 0.7;
   t.lineLimit = 1;

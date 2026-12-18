@@ -111,7 +111,8 @@ iOS nedovolí widget webové appce, proto widgety kreslí aplikace Scriptable (z
   vložit celý obsah souboru (na GitHubu tlačítko Raw, označit vše, kopírovat), nahoře přejmenovat (např. Tracker kruhy), Hotovo.
 - [x] Jednou spustit kterýkoliv skript přímo ve Scriptable a vložit token. Uloží se do Klíčenky, ostatní skripty ho sdílí.
 - [x] Na ploše podržet prst → Upravit → Přidat widget → Scriptable → zvolit velikost → na widgetu podržet → Upravit widget → Script:
-  - Tracker kruhy: malý
+  - Tracker kruhy: malý, nebo 4× kulatý na zamčenou obrazovku; u každého kolečka do Parametru napiš
+    `recovery`, `spanek`, `skore` nebo `strain`
   - Tracker kroky: malý, nebo kulatý na zamčenou obrazovku
   - Tracker checklist: malý nebo střední (střední ukazuje i hodnoty)
 
@@ -121,6 +122,13 @@ Whoop hodnoty budou „–“, dokud nebude napojený Whoop (sekce E).
   ```bash
   cd tracker && git pull && firebase deploy --only functions:tracker
   ```
+
+## Po úpravě widgetů (18. 12. 2026)
+
+- [ ] Ve Scriptable nahradit obsah skriptů Tracker kruhy a Tracker kroky novou verzí z `widgety/` (zarovnání na střed,
+  tónovaný a průhledný vzhled, kruhy na zamčené obrazovce). Funkce se znovu nasazovat nemusí.
+- [ ] Na zamčenou obrazovku přidat 4 kulaté widgety Scriptable, u každého Script: Tracker kruhy a Parameter:
+  `recovery`, `spanek`, `skore`, `strain`.
 
 ## E. Whoop (až bude náramek)
 
