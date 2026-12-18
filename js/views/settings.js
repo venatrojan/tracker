@@ -73,6 +73,8 @@ function sectionHtml(id, title, body) {
 }
 
 // Smazání dat do zvoleného dne včetně, potvrzuje se dvakrát
+// Jednorázové smazání testovacích dat před ostrým startem, po 10. 1. 2027 zmizí samo
+const WIPE_UNTIL = '2027-01-10';
 function wipeHtml() {
   const key = ui.wipeDate || '2026-12-31';
   const c = dataUpTo(key);
@@ -123,7 +125,7 @@ VIEWS.settings = {
 
       ${sectionHtml('errors', 'Chyby appky', errorsHtml)}
 
-      ${sectionHtml('account', 'Účet', () => accountHtml() + wipeHtml())}
+      ${sectionHtml('account', 'Účet', () => accountHtml() + (todayKey() <= WIPE_UNTIL ? wipeHtml() : ''))}
 
       <p class="t-muted">Verze ${esc(window.APP_VERSION || '')}</p>
     </div>`;
