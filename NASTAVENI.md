@@ -69,7 +69,7 @@ Odhad: Haiku 5.5 stojí 0,10 USD za milion vstupních tokenů, jeden screenshot 
 12. Nastavení → **Zapnout notifikace** → Povolit → **Zkušební**. Do pár sekund má přijít notifikace.
 13. V check-inu zkus nahrát screenshot času u obrazovky (Nastavení iPhonu → Čas u obrazovky → Zobrazit veškerou aktivitu).
 
-Notifikace: ráno v nastavený čas (výchozí 9:00), jen když ještě není vyplněný pocit; večer (výchozí 22:00),
+Notifikace: ráno v nastavený čas (výchozí 9:00), jen když ještě není vyplněný pocit; večer (výchozí 22:15, po tréninku z Whoopu nejdřív 2 h 15 min po jeho konci),
 jen když není uložený check-in. V check-inu jde dát „Připomenout za hodinu“.
 
 ## Po změně funkcí (17. 12. 2026)
@@ -153,9 +153,21 @@ Whoop hodnoty budou „–“, dokud nebude napojený Whoop (sekce E).
     - Scopes: `read:recovery`, `read:cycles`, `read:sleep`, `read:workout`, `offline`
     - Redirect URL: `https://europe-west1-kavovy-denik-b303c.cloudfunctions.net/whoopCallback`
     - Privacy policy: `https://venatrojan.github.io/tracker/`
-    - Webhook URL zatím nech prázdné, doplníme s napojením.
-15. Client ID a Client Secret ulož stejně jako v kroku 9 (až napojení postavíme):
+    - Webhook URL: `https://europe-west1-kavovy-denik-b303c.cloudfunctions.net/whoopWebhook`, verze webhooků **v2**.
+15. Client ID a Client Secret ulož stejně jako v kroku 9:
     ```bash
     firebase functions:secrets:set WHOOP_CLIENT_ID
     firebase functions:secrets:set WHOOP_CLIENT_SECRET
     ```
+16. Nasaď funkce (přibudou `whoopAuthUrl`, `whoopCallback`, `whoopSync`, `whoopWebhook`, `whoopTick`, `whoopDisconnect`):
+    ```bash
+    cd tracker && git pull && firebase deploy --only functions:tracker
+    ```
+    Kdyby Google chtěl povolit veřejný přístup k `whoopCallback` a `whoopWebhook`, potvrď (Whoop je volá zvenku,
+    webhook ověřuje podpis a callback jednorázový kód).
+17. Na iPhonu: Tracker → Nastavení → **Whoop** → Připojit Whoop → přihlásit se a povolit. Ukáže se
+    „Whoop je připojený“, stránku zavři. V Nastavení pak má být „Připojeno. Naposledy staženo …“.
+18. V Nastavení → Notifikace přepiš Večer na **22:15** (uložený čas má přednost před novým výchozím).
+19. Po sloučení: ve Scriptable nahraď obsah skriptu Tracker kruhy novým `widgety/tracker-kruhy.js` (přibyl řádek s formou a trendy).
+20. Druhý den ráno zkontroluj: dlaždice Recovery, Spánek, Strain na Dnešku, kroky a spánek v checklistu,
+    ranní notifikace hned po probuzení a večer v check-inu otázka na trénink.

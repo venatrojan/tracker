@@ -81,5 +81,6 @@ document.addEventListener('visibilitychange', () => {
     if (currentRoute().view !== 'activity') render();
   }
   loadCoffeeDiary();
+  maybeSyncWhoop();
   checkForNewVersion();
 });

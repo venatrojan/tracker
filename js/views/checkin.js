@@ -29,6 +29,35 @@ function ciEnsure() {
   return ui.ci;
 }
 
+// ---- Tréninky z Whoopu ----
+// Tréninky dne, které ještě nemají aktivitu (a nebyly smazané); dlouhé se check-in ptá, krátké se uloží jako „jiné“
+function whoopWorkoutsOpen(key) {
+  const w = whoopFor(key);
+  if (!w || !Array.isArray(w.workouts)) return [];
+  const linked = new Set(Object.values(store.activities).map(a => a.whoopId).filter(Boolean));
+  const skip = new Set(getDay(key).whoopSkip || []);
+  return w.workouts.filter(x => !linked.has(x.id) && !skip.has(x.id));
+}
+
+function whoopDraft(key, w, type) {
+  const draft = { date: key, type, source: 'whoop', whoopId: w.id, start: hm(new Date(w.start)), end: hm(new Date(w.end)) };
+  if (w.strain !== null && w.strain !== undefined) draft.strain = w.strain;
+  return draft;
+}
+
+function whoopAutoSaveShort(key) {
+  whoopWorkoutsOpen(key).filter(w => w.min < store.settings.goals.activityMin).forEach(w => {
+    saveActivity({ ...whoopDraft(key, w, 'other'), name: WHOOP_SPORTS[w.sport] || '' });
+  });
+}
+
+function whoopPending(key) {
+  return whoopWorkoutsOpen(key).filter(w => w.min >= store.settings.goals.activityMin);
+}
+
+// Názvy sportů z Whoopu (sport_name), ostatní zůstanou bez názvu
+const WHOOP_SPORTS = { walking: 'Chůze', running: 'Běh', cycling: 'Kolo', soccer: 'Fotbal', 'weightlifting': 'Posilovna', 'functional-fitness': 'Funkční trénink', yoga: 'Jóga', swimming: 'Plavání', hiking: 'Turistika', activity: 'Aktivita' };
+
 function activityLabel(a) {
   if (a.type === 'other' && (a.name || '').trim()) return a.name.trim();
   return ACTIVITY_TYPES[a.type] || 'Aktivita';
@@ -62,13 +91,25 @@ const CI_STEPS = {
       <div class="row-between t-muted"><span>mizerně</span><span>výborně</span></div>`
   },
   activities: {
-    q: () => `Měl jsi ${dayWord(ui.date)} nějakou aktivitu?`,
+    q: () => {
+      const w = whoopPending(ui.date)[0];
+      if (!w) return `Měl jsi ${dayWord(ui.date)} nějakou aktivitu?`;
+      const word = dayWord(ui.date);
+      const strain = w.strain !== null && w.strain !== undefined ? ', strain ' + fmtNum(w.strain, 1) : '';
+      return `${word[0].toUpperCase() + word.slice(1)} máš aktivitu ${hm(new Date(w.start))}–${hm(new Date(w.end))}${strain}. Co to bylo?`;
+    },
     summary: () => {
       const acts = activitiesFor(ui.date);
       return acts.length ? acts.map(activityLabel).join(', ') : 'Žádná';
     },
     controls: () => {
       const acts = activitiesFor(ui.date);
+      const w = whoopPending(ui.date)[0];
+      if (w) {
+        return `<div class="type-grid">
+          ${Object.entries(ACTIVITY_TYPES).map(([k, l]) => chipHtml('ciWhoopType', w.id, l, false, `data-v="${k}"`)).join('')}
+        </div>`;
+      }
       return `${acts.length ? `<div class="stack-8">${acts.map(a => `
         <button type="button" class="list-row" data-act="editActivity" data-id="${esc(a.id)}">
           <span class="t-bold">${esc(activityLabel(a))}</span>
@@ -271,6 +312,7 @@ VIEWS.checkin = {
   title: 'Check-in',
   render() {
     if (!dayEditable(ui.date)) return `<div class="stack-20">${dateBarHtml()}${readonlyDayHtml()}</div>`;
+    whoopAutoSaveShort(ui.date);
     const ci = ciEnsure();
     const d = getDay(ui.date);
     let html = `<div class="stack-20">${dateBarHtml()}`;
@@ -292,6 +334,7 @@ VIEWS.checkin = {
     if (ci.step >= ci.steps.length) {
       html += `<div class="chat-step${ci.animate === ci.steps.length ? ' enter' : ''}" data-step="end">
         <p class="bubble">${d.checkinDone ? 'Check-in je uložený. Změny se ukládají průběžně.' : 'Hotovo. Stačí uložit.'}</p>
+        ${ui.date === todayKey() && bedtimeAdvice(ui.date) ? `<p class="bubble">${esc(bedtimeAdvice(ui.date))}</p>` : ''}
       </div>`;
     }
     html += '</div>';
@@ -341,6 +384,10 @@ ACTIONS.ciEdit = d => {
 ACTIONS.toggleCi = d => {
   updateDay(ui.date, { [d.k]: !(getDay(ui.date)[d.k] === true) });
   render();
+};
+ACTIONS.ciWhoopType = d => {
+  const w = whoopPending(ui.date).find(x => x.id === d.k);
+  if (w) pushRoute('activity', { draft: whoopDraft(ui.date, w, d.v) });
 };
 // V den zápasu z rozpisu začne nová aktivita rovnou jako zápas (pokud ještě není uložený)
 ACTIONS.addActivity = () => {

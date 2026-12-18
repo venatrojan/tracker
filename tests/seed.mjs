@@ -49,6 +49,9 @@ export function seed({ end = '2028-03-01', days = 800, seedNo = 1 } = {}) {
     if (rnd() < 0.3) out.tasks['k' + key] = { id: 'k' + key, title: 'Úkol ' + key, due: key, done: rnd() < 0.8, doneAt: d.getTime() + 3600e3, createdAt: d.getTime(), updatedAt: d.getTime() };
     if (d.getDay() === 1) out.weeks[key] = { week: key, goals: [{ id: 'w' + key, title: 'Cíl týdne', done: rnd() < 0.5, result: pick(['done', 'partial', 'no']) }], updatedAt: 1 };
   }
+  // spánek a recovery vznikly z chování dne D, ale Whoop je patří ke dni probuzení D+1
+  const keys = Object.keys(out.days).sort();
+  for (let i = keys.length - 1; i > 0; i--) out.days[keys[i]].whoop = { ...out.days[keys[i - 1]].whoop, steps: out.days[keys[i]].whoop.steps, strain: out.days[keys[i]].whoop.strain };
   return out;
 }
 

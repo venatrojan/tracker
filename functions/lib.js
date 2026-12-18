@@ -1,5 +1,5 @@
 // Čisté pomocné funkce (bez Firebase), aby šly otestovat: node --test
-import { timingSafeEqual } from 'node:crypto';
+import { createHmac, timingSafeEqual } from 'node:crypto';
 
 // Sociální sítě, které se počítají do limitu (názvy tak, jak je ukazuje čas u obrazovky)
 const SOCIAL_APPS = new Set(['x', 'twitter', 'tiktok', 'instagram']);
@@ -71,11 +71,76 @@ export function morningMessage(day, tasks, key) {
 
 // Rozhodne, které notifikace teď poslat. meta = stav posílání, day = dnešní záznam,
 // tasks = nehotové úkoly, match = zítřejší zápas z rozpisu. Vrací { send: [zprávy], patch: změny meta }.
-export function decideNotifications({ now, settings, meta, day, tasks, match }) {
+// Minuty od začátku dne (4:00), aby šly porovnat i časy po půlnoci
+const dayMin = hhmm => (Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5)) + 20 * 60) % (24 * 60);
+
+// Čas večerní připomínky: nastavený čas, ale po tréninku z Whoopu (delším než hranice aktivit)
+// nejdřív 2 h 15 min po jeho konci, ať dorazí až doma. Platí pozdější z obou.
+export const AFTER_WORKOUT_MIN = 135;
+export function eveningTime(settings, whoop) {
+  const evening = (settings && settings.notify && settings.notify.evening) || '22:15';
+  const minLen = (settings && settings.goals && settings.goals.activityMin) ?? 20;
+  let at = evening;
+  ((whoop && whoop.workouts) || []).filter(w => w.end && w.min >= minLen).forEach(w => {
+    const t = pragueNow(new Date(Date.parse(w.end) + AFTER_WORKOUT_MIN * 60e3)).hhmm;
+    if (dayMin(t) > dayMin(at)) at = t;
+  });
+  return at;
+}
+
+// Forma podle zátěže a trendy (vše jen z uložených dní Whoopu, history = { 'RRRR-MM-DD': doc }):
+// acwr = průměrný strain 7 dní / 28 dní (bez dneška, ten ještě není celý): pod 0,8 čerstvý, do 1,3 OK, nad 1,3 přetažený;
+// HRV a klidový tep dneška proti průměru 30 dní (aspoň 7 hodnot).
+export function whoopTrends(history, key) {
+  const vals = (field, from, to) => {
+    const out = [];
+    for (let i = from; i <= to; i++) {
+      const v = (history[addDayKey(key, -i)] || {})[field];
+      if (v !== null && v !== undefined) out.push(v);
+    }
+    return out;
+  };
+  const mean = a => a.reduce((s, v) => s + v, 0) / a.length;
+  const out = { acwr: null, form: null, hrvAvg: null, hrvTrend: null, rhrAvg: null, rhrTrend: null };
+  const acute = vals('strain', 1, 7), chronic = vals('strain', 1, 28);
+  if (acute.length >= 4 && chronic.length >= 14 && mean(chronic) > 0) {
+    out.acwr = Math.round(mean(acute) / mean(chronic) * 100) / 100;
+    out.form = out.acwr < 0.8 ? 'fresh' : out.acwr <= 1.3 ? 'ok' : 'high';
+  }
+  const today = history[key] || {};
+  const hrv = vals('hrv', 1, 30), rhr = vals('rhr', 1, 30);
+  if (hrv.length >= 7 && today.hrv != null) {
+    out.hrvAvg = Math.round(mean(hrv));
+    out.hrvTrend = today.hrv >= out.hrvAvg * 1.05 ? 'up' : today.hrv <= out.hrvAvg * 0.95 ? 'down' : 'flat';
+  }
+  if (rhr.length >= 7 && today.rhr != null) {
+    out.rhrAvg = Math.round(mean(rhr));
+    out.rhrTrend = today.rhr >= out.rhrAvg + 2 ? 'up' : today.rhr <= out.rhrAvg - 2 ? 'down' : 'flat';
+  }
+  return out;
+}
+
+// Do večerní připomínky: spánkový dluh a kdy jít spát (průměrné probuzení posledních dní − potřeba spánku podle Whoopu)
+export function bedtimeHint(recent, key) {
+  const docs = (recent || []).filter(Boolean);
+  const today = docs.find(d => d.date === key) || {};
+  const wakes = docs.filter(d => d.sleepEnd).map(d => {
+    const [h, m] = pragueNow(new Date(d.sleepEnd)).hhmm.split(':').map(Number);
+    return h * 60 + m;
+  });
+  if (!today.sleepNeedMin || !wakes.length) return '';
+  const wake = wakes.reduce((a, b) => a + b, 0) / wakes.length;
+  const bed = Math.floor(((wake - today.sleepNeedMin) % 1440 + 1440) % 1440 / 5) * 5;
+  const at = String(Math.floor(bed / 60)).padStart(2, '0') + ':' + String(bed % 60).padStart(2, '0');
+  const debt = today.sleepDebtMin >= 15 ? 'Dluh ' + today.sleepDebtMin + ' min, j' : 'J';
+  return debt + 'di spát do ' + at + '.';
+}
+
+export function decideNotifications({ now, settings, meta, day, tasks, match, whoop, bedtime }) {
   const { key, hhmm } = pragueNow(new Date(now));
   const notify = (settings && settings.notify) || {};
   const morning = notify.morning || '09:00';
-  const evening = notify.evening || '22:00';
+  const evening = eveningTime(settings, whoop);
   const m = meta || {};
   const d = day || {};
   const send = [];
@@ -94,14 +159,117 @@ export function decideNotifications({ now, settings, meta, day, tasks, match }) 
 
   const snoozed = m.snoozeUntil && now < m.snoozeUntil;
   const snoozeDue = m.snoozeUntil && now >= m.snoozeUntil;
-  const eveningDue = (hhmm >= evening || hhmm < '04:00') && m.eveningSent !== key;
+  const eveningDue = dayMin(hhmm) >= dayMin(evening) && m.eveningSent !== key;
   if (!d.checkinDone && !snoozed && (snoozeDue || eveningDue)) {
-    send.push(MESSAGES.evening);
+    send.push(bedtime ? { ...MESSAGES.evening, body: MESSAGES.evening.body + ' ' + bedtime } : MESSAGES.evening);
     patch.eveningSent = key;
   }
   if (snoozeDue) patch.snoozeUntil = null;
 
   return { send, patch };
+}
+
+// ==================== Whoop ====================
+
+const H = 3600e3;
+const keyAt = ms => pragueNow(new Date(ms)).key;
+const minutes = ms => Math.round((ms || 0) / 60000);
+
+// Cyklus začíná usnutím (večer nebo po půlnoci), patří ke dni, kdy ses probudil: začátek + 12 h
+export function cycleDayKey(cycle) {
+  return keyAt(Date.parse(cycle.start) + 12 * H);
+}
+
+// Stažená data z API v2 → { 'RRRR-MM-DD': { recovery, hrv, rhr, sleepMin, sleepPerf, sleepEff, sleepStart, sleepEnd, sleepNeedMin, strain, steps, workouts } }
+// Spánek a recovery patří ke dni probuzení, strain a kroky k cyklu toho dne, tréninky ke dni začátku (den od 4:00).
+export function whoopDays({ cycles = [], recoveries = [], sleeps = [], workouts = [] }) {
+  const days = {};
+  const day = key => (days[key] ||= { recovery: null, hrv: null, rhr: null, sleepMin: null, sleepPerf: null, sleepEff: null, sleepStart: null, sleepEnd: null, sleepNeedMin: null,
+    deepMin: null, remMin: null, lightMin: null, awakeMin: null, inBedMin: null, disturbances: null, sleepCycles: null,
+    sleepDebtMin: null, sleepConsistency: null, respRate: null, spo2: null, skinTemp: null, strain: null, steps: null, workouts: [] });
+  const cycleKey = {};
+
+  cycles.forEach(c => {
+    const key = cycleDayKey(c);
+    cycleKey[c.id] = key;
+    const d = day(key);
+    if (c.score && c.score.strain != null) d.strain = Math.round(c.score.strain * 10) / 10;
+    if (c.step_count != null) d.steps = c.step_count;
+  });
+
+  // hlavní spánek (ne zdřímnutí); kdyby jich bylo víc, vyhraje delší
+  sleeps.filter(s => !s.nap && s.score_state === 'SCORED' && s.score && s.score.stage_summary).forEach(s => {
+    const st = s.score.stage_summary;
+    const min = minutes(st.total_light_sleep_time_milli + st.total_slow_wave_sleep_time_milli + st.total_rem_sleep_time_milli);
+    const d = day(keyAt(Date.parse(s.end)));
+    if (d.sleepMin !== null && d.sleepMin >= min) return;
+    d.sleepMin = min;
+    d.sleepPerf = s.score.sleep_performance_percentage ?? null;
+    d.sleepEff = s.score.sleep_efficiency_percentage != null ? Math.round(s.score.sleep_efficiency_percentage) : null;
+    // čas usnutí a probuzení (ISO, UTC) kvůli konzistenci usínání
+    d.sleepStart = s.start;
+    d.sleepEnd = s.end;
+    // potřeba spánku podle Whoopu: základ + spánkový dluh + strain − zdřímnutí (kvůli „kdy jít spát“)
+    const need = s.score.sleep_needed;
+    d.sleepNeedMin = need ? minutes((need.baseline_milli || 0) + (need.need_from_sleep_debt_milli || 0) +
+      (need.need_from_recent_strain_milli || 0) + (need.need_from_recent_nap_milli || 0)) : null;
+    d.sleepDebtMin = need && need.need_from_sleep_debt_milli != null ? minutes(need.need_from_sleep_debt_milli) : null;
+    // fáze spánku a dech
+    d.deepMin = minutes(st.total_slow_wave_sleep_time_milli);
+    d.remMin = minutes(st.total_rem_sleep_time_milli);
+    d.lightMin = minutes(st.total_light_sleep_time_milli);
+    d.awakeMin = minutes(st.total_awake_time_milli);
+    d.inBedMin = minutes(st.total_in_bed_time_milli);
+    d.disturbances = st.disturbance_count ?? null;
+    d.sleepCycles = st.sleep_cycle_count ?? null;
+    d.sleepConsistency = s.score.sleep_consistency_percentage ?? null;
+    d.respRate = s.score.respiratory_rate != null ? Math.round(s.score.respiratory_rate * 10) / 10 : null;
+  });
+
+  recoveries.filter(r => r.score_state === 'SCORED' && r.score && cycleKey[r.cycle_id]).forEach(r => {
+    const d = day(cycleKey[r.cycle_id]);
+    d.recovery = r.score.recovery_score ?? null;
+    d.hrv = r.score.hrv_rmssd_milli != null ? Math.round(r.score.hrv_rmssd_milli) : null;
+    d.rhr = r.score.resting_heart_rate ?? null;
+    // SpO2 a teplota kůže jen z novějších náramků, jinak null
+    d.spo2 = r.score.spo2_percentage != null ? Math.round(r.score.spo2_percentage * 10) / 10 : null;
+    d.skinTemp = r.score.skin_temp_celsius != null ? Math.round(r.score.skin_temp_celsius * 100) / 100 : null;
+  });
+
+  workouts.filter(w => w.end).forEach(w => {
+    const startMs = Date.parse(w.start);
+    day(keyAt(startMs)).workouts.push({
+      id: w.id,
+      start: w.start,
+      end: w.end,
+      min: minutes(Date.parse(w.end) - startMs),
+      sport: w.sport_name || '',
+      strain: w.score && w.score.strain != null ? Math.round(w.score.strain * 10) / 10 : null,
+      avgHr: (w.score && w.score.average_heart_rate) ?? null,
+      maxHr: (w.score && w.score.max_heart_rate) ?? null,
+      // minuty v tepových zónách 0–5, energie a vzdálenost
+      zones: w.score && w.score.zone_durations ? ['zero', 'one', 'two', 'three', 'four', 'five'].map(z => minutes(w.score.zone_durations['zone_' + z + '_milli'])) : null,
+      kj: w.score && w.score.kilojoule != null ? Math.round(w.score.kilojoule) : null,
+      distanceM: w.score && w.score.distance_meter != null ? Math.round(w.score.distance_meter) : null
+    });
+  });
+  Object.values(days).forEach(d => d.workouts.sort((a, b) => a.start.localeCompare(b.start)));
+  return days;
+}
+
+// Podpis webhooku: base64(HMAC-SHA256(client secret, timestamp + tělo)), časově bezpečné porovnání
+export function whoopSignatureOk(secret, timestamp, rawBody, signature) {
+  if (!timestamp || !signature || !rawBody) return false;
+  const expected = Buffer.from(createHmac('sha256', secret).update(String(timestamp)).update(rawBody).digest('base64'));
+  const got = Buffer.from(String(signature));
+  return expected.length === got.length && timingSafeEqual(expected, got);
+}
+
+// Ranní notifikace hned po zpracovaném spánku (webhook): jen dopoledne, jen jednou za den, se stejným obsahem jako v 9:00
+export function wakeNotification({ now, meta, day, tasks, sleepMin }) {
+  const { key, hhmm } = pragueNow(new Date(now));
+  if (sleepMin == null || hhmm >= '12:00' || (meta && meta.morningSent === key)) return null;
+  return morningMessage(day || {}, tasks, key);
 }
 
 // ==================== Widgety (Scriptable) ====================
@@ -117,7 +285,8 @@ export function widgetPayload({ key, day, whoop, settings }) {
   const src = whoop || d.whoop || null;
   const w = src ? {
     recovery: num(src.recovery), sleepMin: num(src.sleepMin), sleepPerf: num(src.sleepPerf),
-    sleepNeedMin: num(src.sleepNeedMin), strain: num(src.strain), steps: num(src.steps)
+    sleepNeedMin: num(src.sleepNeedMin), strain: num(src.strain), steps: num(src.steps),
+    form: src.form || null, hrvTrend: src.hrvTrend || null, rhrTrend: src.rhrTrend || null
   } : null;
   const auto = (label, value, done) => ({ label, value, done: value === null ? null : done });
   const checklist = [

@@ -2,13 +2,12 @@
 
 // ==================== Obrazovka Dnešek ====================
 
-// Whoop zatím není napojený; až bude, uloží ke dni d.whoop = { recovery, sleepMin, strain, steps }
 function fmtSleep(min) { return Math.floor(min / 60) + ' h ' + (min % 60) + ' min'; }
 
 function checklistItems(key) {
   const d = getDay(key);
   const g = store.settings.goals;
-  const w = d.whoop || {};
+  const w = whoopFor(key) || {};
   const hasSteps = w.steps !== null && w.steps !== undefined;
   const hasSleep = w.sleepMin !== null && w.sleepMin !== undefined;
   return [
@@ -34,16 +33,78 @@ function checkRowHtml(it) {
   </div>`;
 }
 
-function whoopHtml(d) {
-  const w = d.whoop;
-  if (!w) return '';
-  const tile = (label, val) => `<div class="tile"><span class="t-muted">${label}</span><span class="t-title t-mono">${val}</span></div>`;
-  return `<section class="tiles">
-    ${tile('Recovery', w.recovery !== null && w.recovery !== undefined ? fmtNum(w.recovery) + ' %' : '–')}
-    ${tile('Spánek', w.sleepMin !== null && w.sleepMin !== undefined ? fmtNum(w.sleepMin / 60, 1) + ' h' : '–')}
-    ${tile('Strain', w.strain !== null && w.strain !== undefined ? fmtNum(w.strain, 1) : '–')}
+// Fáze spánku jako proužek: hluboký, REM, lehký, vzhůru
+const SLEEP_PHASES = [['deepMin', 'Hluboký', 'ph-deep'], ['remMin', 'REM', 'ph-rem'], ['lightMin', 'Lehký', 'ph-light'], ['awakeMin', 'Vzhůru', 'ph-awake']];
+
+function sleepPhasesHtml(w) {
+  const total = SLEEP_PHASES.reduce((s, [k]) => s + (w[k] || 0), 0);
+  if (!total) return '';
+  const extra = [];
+  if (w.disturbances != null) extra.push(w.disturbances + ' ' + plural(w.disturbances, 'probuzení', 'probuzení', 'probuzení'));
+  if (w.sleepCycles != null) extra.push(w.sleepCycles + ' ' + plural(w.sleepCycles, 'cyklus', 'cykly', 'cyklů'));
+  if (w.sleepDebtMin) extra.push('dluh ' + fmtMinutes(w.sleepDebtMin));
+  return `<section id="sleepPhases" class="card stack-12">
+    <div class="phase-bar" role="img" aria-label="${esc(SLEEP_PHASES.map(([k, l]) => l + ' ' + fmtMinutes(w[k] || 0)).join(', '))}">
+      ${SLEEP_PHASES.map(([k, , c]) => w[k] ? `<span class="${c}" style="flex-grow:${w[k]}"></span>` : '').join('')}
+    </div>
+    <div class="phase-legend">${SLEEP_PHASES.map(([k, l, c]) => `<span><span class="phase-dot ${c}" aria-hidden="true"></span>${l} <span class="t-mono">${esc(fmtMinutes(w[k] || 0))}</span></span>`).join('')}</div>
+    ${extra.length ? `<p class="t-muted">${esc(extra.join(', '))}</p>` : ''}
   </section>`;
 }
+
+// Varování před nemocí: dech nebo teplota kůže výrazně nad průměrem posledních 14 dní (aspoň 7 dní dat), SpO2 pod 94 %
+function illnessHint(key) {
+  const w = whoopFor(key);
+  if (!w) return '';
+  const prev = Array.from({ length: 14 }, (_, i) => whoopFor(addDays(key, -1 - i))).filter(Boolean);
+  const base = f => {
+    const v = prev.map(x => x[f]).filter(x => x !== null && x !== undefined);
+    return v.length >= 7 ? v.reduce((a, b) => a + b, 0) / v.length : null;
+  };
+  const parts = [];
+  const rr = base('respRate');
+  if (w.respRate != null && rr !== null && w.respRate >= rr + 1) parts.push('Dechová frekvence nad průměrem (' + fmtNum(w.respRate, 1) + ' místo ' + fmtNum(rr, 1) + ')');
+  const st = base('skinTemp');
+  if (w.skinTemp != null && st !== null && w.skinTemp >= st + 0.5) parts.push('Teplota kůže o ' + fmtNum(w.skinTemp - st, 1) + ' °C nad průměrem');
+  if (w.spo2 != null && w.spo2 < 94) parts.push('SpO₂ jen ' + fmtNum(w.spo2) + ' %');
+  return parts.length ? parts.join('. ') + '. Zvaž lehčí den.' : '';
+}
+
+function whoopHtml(d) {
+  const w = whoopFor(d.date);
+  if (!w) return '';
+  const tile = (label, val) => `<div class="tile"><span class="t-muted">${label}</span><span class="t-title t-mono">${val}</span></div>`;
+  const sleepVal = w.sleepMin !== null && w.sleepMin !== undefined ? fmtNum(w.sleepMin / 60, 1) + ' h' : '–';
+  const phases = w.deepMin != null;
+  const warn = illnessHint(d.date);
+  return `${warn ? `<p class="card t-danger" role="status">${esc(warn)}</p>` : ''}
+  <section class="tiles">
+    ${tile('Recovery', w.recovery !== null && w.recovery !== undefined ? fmtNum(w.recovery) + ' %' : '–')}
+    ${phases
+      ? `<button type="button" class="tile tile-btn" data-act="sleepToggle" aria-expanded="${!!ui.sleepOpen}" aria-controls="sleepPhases"><span class="t-muted">Spánek</span><span class="t-title t-mono">${sleepVal}</span></button>`
+      : tile('Spánek', sleepVal)}
+    ${tile('Strain', w.strain !== null && w.strain !== undefined ? fmtNum(w.strain, 1) : '–')}
+  </section>
+  ${phases && ui.sleepOpen ? sleepPhasesHtml(w) : ''}
+  ${trendTilesHtml(w)}`;
+}
+
+// Forma podle zátěže (strain 7 dní proti 28) a HRV a klidový tep proti průměru 30 dní; počítají funkce při stahování
+const FORM_LABELS = { fresh: 'Čerstvý', ok: 'OK', high: 'Přetažený' };
+const TREND = { up: ['↑', 'nad průměrem'], down: ['↓', 'pod průměrem'], flat: ['→', 'jako průměr'] };
+function trendTilesHtml(w) {
+  const tiles = [];
+  if (w.form) tiles.push(['Forma', FORM_LABELS[w.form], 'Forma podle zátěže: ' + FORM_LABELS[w.form] + ', poměr ' + fmtNum(w.acwr, 2)]);
+  const tr = (label, name, val, trend, avgV) => {
+    if (val == null || !trend) return;
+    tiles.push([label, fmtNum(val) + ' ' + TREND[trend][0], name + ' ' + fmtNum(val) + ', ' + TREND[trend][1] + ' ' + fmtNum(avgV)]);
+  };
+  tr('HRV', 'HRV', w.hrv, w.hrvTrend, w.hrvAvg);
+  tr('Tep', 'Klidový tep', w.rhr, w.rhrTrend, w.rhrAvg);
+  if (!tiles.length) return '';
+  return `<section class="tiles">${tiles.map(([l, v, aria]) => `<div class="tile" role="group" aria-label="${esc(aria)}"><span class="t-muted">${l}</span><span class="t-title t-mono" aria-hidden="true">${esc(v)}</span></div>`).join('')}</section>`;
+}
+ACTIONS.sleepToggle = () => { ui.sleepOpen = !ui.sleepOpen; render(); };
 
 function moodCardHtml(d) {
   if (d.mood) return '';

@@ -46,6 +46,20 @@ function pushHtml() {
   return `<button type="button" class="btn btn-sec btn-full" data-act="pushOn"${ui.pushBusy ? ' disabled' : ''}>Zapnout notifikace</button>`;
 }
 
+function whoopSettingsHtml() {
+  if (!sync.user) return '<p class="t-muted">Whoop jde připojit po přihlášení.</p>';
+  const m = sync.whoopMeta || {};
+  const busy = ui.pushBusy ? ' disabled' : '';
+  if (!m.connected) {
+    return `<p class="t-muted">Recovery, spánek, strain, kroky a tréninky se budou stahovat samy.</p>
+      <button type="button" class="btn btn-sec btn-full" data-act="whoopConnect"${busy}>Připojit Whoop</button>`;
+  }
+  const last = m.lastSync ? 'Naposledy staženo ' + fmtDay(dayKeyOf(new Date(m.lastSync))) + ' v ' + hm(new Date(m.lastSync)) + '.' : 'Zatím nic nestaženo.';
+  return `<p class="t-muted">Připojeno. ${esc(last)}</p>
+    ${m.error ? `<p class="t-danger">Poslední stažení selhalo: ${esc(m.error)}</p>` : ''}
+    <button type="button" class="btn btn-sec btn-full" data-act="whoopDisconnect"${busy}>Odpojit Whoop</button>`;
+}
+
 // Rozbalovací sekce; otevřené si pamatuje ui.openSec (bez animace, jako přepínání záložek)
 function sectionHtml(id, title, body) {
   const open = !!(ui.openSec || {})[id];
@@ -106,6 +120,7 @@ VIEWS.settings = {
           <button type="submit" class="btn btn-sec">Přidat</button>
         </form>`)}
 
+      ${sectionHtml('whoop', 'Whoop', whoopSettingsHtml)}
       ${sectionHtml('export', 'Export dat', exportHtml)}
 
       ${sectionHtml('errors', 'Chyby appky', errorsHtml)}
@@ -234,6 +249,17 @@ ACTIONS.pushOff = () => pushAction(disablePush, 'Notifikace vypnuté');
 ACTIONS.pushTest = () => pushAction(async () => {
   const r = await callFn('sendTestPush');
   return r.sent ? 'Odesláno, za chvíli dorazí' : 'Žádné zařízení k odeslání';
+});
+
+// Přihlášení do Whoopu proběhne na jejich stránce, stav se pak ukáže sám (meta/whoop)
+ACTIONS.whoopConnect = () => pushAction(async () => {
+  const { url } = await callFn('whoopAuthUrl');
+  window.location.href = url;
+  return 'Otevírám Whoop';
+});
+ACTIONS.whoopDisconnect = () => pushAction(async () => {
+  await callFn('whoopDisconnect');
+  return 'Whoop odpojený, stažená data zůstala';
 });
 
 // ==================== Export: CSV pro R / Python a záloha všech dat v JSON ====================

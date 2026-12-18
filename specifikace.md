@@ -50,7 +50,7 @@ Ruční vstup je jen ráno (pocit) a večer (check-in). Všechno ostatní se dop
    - Ve stejné notifikaci jsou nehotové úkoly s termínem do dneška („Dnes: …“). Když je pocit vyplněný a úkoly zbývají, přijde jen „Dnešní úkoly“.
    - Vyplněný pocit z Dneška zmizí, změnit jde ve večerním check-inu.
 2. **Během dne:** obrazovka Dnešek ukazuje nahoře recovery, spánek a strain z Whoopu (do napojení schované), úkoly na dnes a checklist. Suplementy (ranní i večerní) se odškrtnou kdykoliv, třeba po snídani.
-3. **Večer ve 22:00:** notifikace na check-in s možností odložit o hodinu, viz samostatná sekce. Ptá se jen na to, co ještě chybí: neodškrtnuté suplementy, nepojmenované aktivity, screenshot screen time a změněné štítky.
+3. **Večer ve 22:15:** notifikace na check-in s možností odložit o hodinu. Když Whoop ten den zaznamenal trénink, přijde nejdřív 2 h 15 min po jeho konci (platí pozdější z obou časů), viz samostatná sekce. Ptá se jen na to, co ještě chybí: neodškrtnuté suplementy, nepojmenované aktivity, screenshot screen time a změněné štítky.
 4. **Neděle večer:** ve 22:00 se check-in rozšíří o týdenní přehled: vyhodnocení cílů, průměry, krátké AI shrnutí a 1–3 vlastní cíle na příští týden.
 
 Nevyplněný den jde doplnit 2 dny zpětně. Potom se uzavře jako „bez záznamu“ a statistiky ho ignorují, nepočítá se jako nesplněný.
@@ -163,10 +163,10 @@ Firestore, jeden uživatel. Klíčem denního záznamu je datum `YYYY-MM-DD`.
 
 | Kolekce | Obsah |
 | --- | --- |
-| `days/{datum}` | ranní pocit 1–10 (`moodScale: 10`), data z Whoopu (`whoop`: recovery, sleepMin, strain, steps), suplementy ráno/večer, kofein (počet, poslední čas), alkohol, štítky, screen time (sociální sítě, celkem, všechna vytažená čísla, bez obrázku), kofein jinde (časy) |
+| `days/{datum}` | ranní pocit 1–10 (`moodScale: 10`), suplementy ráno/večer, kofein (počet, poslední čas), alkohol, štítky, screen time (sociální sítě, celkem, všechna vytažená čísla, bez obrázku), kofein jinde (časy) |
 | `activities/{id}` | datum, odkaz na Whoop workout (nebo ruční), typ, náročnost 1–10, poznámka; u zápasu soutěž, soupeř, doma/venku, výsledek, minuty, inkasované góly, hodnocení, pocit; u posilovny délka, celkem kg a cviky ze screenshotů (série i na čas, rozcvička jako jeden řádek) |
 | `tasks/{id}` | název, termín (datum), hotovo, kdy odškrtnuto |
-| `whoop/{datum}` | stažená data: recovery, HRV, klidový tep, spánek, strain, kroky (kopie kvůli rychlým statistikám) |
+| `whoop/{datum}` | stažená data (zapisují jen Cloud Functions): recovery, HRV, klidový tep, spánek (min, výkon, efektivita, čas usnutí a probuzení, potřeba spánku), strain, kroky, tréninky (čas, délka, sport, strain, tep, tepové zóny, kJ, vzdálenost), fáze spánku, probuzení, spánkový dluh a konzistence, dechová frekvence, SpO2, teplota kůže |
 | `weeks/{pondělí RRRR-MM-DD}` | posilovna (počet), 1–3 vlastní cíle se stavem splněno / částečně / ne, AI shrnutí |
 | `matches/{id}` | rozpis zápasů: datum, čas, soupeř, soutěž, doma/venku; odkaz na aktivitu po odehrání |
 | `experiments/{id}` | pokus: název, faktor, začátek, konec |
@@ -192,9 +192,9 @@ K 1. 1. musí běžet všechno, co sbírá data. Přehledy mohou přijít v ledn
 **Fáze 2 – Whoop a AI (Vánoce až 31. 12.)**
 
 - [x] Přechod na tarif Blaze s upozorněním na rozpočet
-- [ ] Registrace aplikace na Whoop Developer Platform, OAuth v Cloud Functions
-- [ ] Stahování recovery, spánku, cyklů (kroky) a tréninků, automatické odškrtávání
-- [ ] Check-in se ptá na tréninky z Whoopu
+- [ ] Registrace aplikace na Whoop Developer Platform, OAuth v Cloud Functions (kód hotový, čeká na ověření s náramkem)
+- [ ] Stahování recovery, spánku, cyklů (kroky) a tréninků, automatické odškrtávání (kód hotový, čeká na ověření s náramkem)
+- [ ] Check-in se ptá na tréninky z Whoopu (kód hotový, čeká na ověření s náramkem)
 - [x] AI čtení screenshotů (screen time, TrainHeroic) s potvrzením
 - [x] Notifikace ráno a večer
 - [ ] Ověření: 2–3 dny reálného používání na telefonu před 1. 1.
@@ -218,18 +218,18 @@ Přehledy dostanou vlastní záložku: Dnešek | Úkoly | Check-in | Přehledy. 
 - [x] Roční heatmapa s přepínačem metriky (checklist, recovery, pocit, spánek), klepnutí na den otevře jeho záznam
 - [x] Widgety na ploše iPhonu přes Scriptable (`widgety/`): kruhy recovery, spánek, výkon spánku a strain; kroky (i na zamčenou obrazovku); denní checklist
 
-*3c – březen a dál (až bude dost nocí)*
+*3c – březen a dál (až bude dost nocí)* – kód hotový 18. 12. 2026 v PR s Whoopem (`js/views/sleep.js`, Přehledy → Spánek a faktory), karty se ukážou od 10 nocí
 
-- [ ] Spánek a faktory: karta pro každý faktor seřazená podle síly vlivu (rozdíl ve spánku a recovery, počet nocí s faktorem a bez, jistota slovem nízká / střední / vysoká). Nahoře káva (počet a pásma času poslední: do 12, 12–15, po 15), konzistence usínání, místo a s kým; dál alkohol, screen time, konec večerního tréninku, strain a ostatní štítky. Ze srovnání jdou vyřadit zápasové dny a zkouškové
-- [ ] Konzistence usínání: spánek a recovery, když usínáš v rozmezí ±30 min od svého průměru, a když ne
-- [ ] Zpožděné účinky: zápas a těžká posilovna na noc po nich i tu další
-- [ ] Tvůj nejlepší večer: kombinace podmínek, po kterých spíš nejlíp
-- [ ] Pokusy na 14 dní (třeba káva jen do 14:00, telefon mimo postel): začátek, konec, porovnání spánku a recovery před pokusem a během něj; appka pokus nabídne u faktoru s nízkou jistotou
-- [ ] Pocit vs. Whoop
-- [ ] Na konci check-inu „Na 8 h jdi spát do 23:10“ podle potřeby spánku z Whoopu
-- [ ] Spánek a recovery dvě noci před zápasem vs. vlastní hodnocení výkonu
+- [x] Spánek a faktory: karta pro každý faktor seřazená podle síly vlivu (rozdíl ve spánku a recovery, počet nocí s faktorem a bez, jistota slovem nízká / střední / vysoká). Nahoře káva (počet a pásma času poslední: do 12, 12–15, po 15), konzistence usínání, místo a s kým; dál alkohol, screen time, konec večerního tréninku, strain a ostatní štítky. Ze srovnání jdou vyřadit zápasové dny a zkouškové
+- [x] Konzistence usínání: spánek a recovery, když usínáš v rozmezí ±30 min od svého průměru, a když ne
+- [x] Zpožděné účinky: zápas a těžká posilovna na noc po nich i tu další
+- [x] Tvůj nejlepší večer: kombinace podmínek, po kterých spíš nejlíp
+- [x] Pokusy na 14 dní (třeba káva jen do 14:00, telefon mimo postel): začátek, konec, porovnání spánku a recovery před pokusem a během něj; appka pokus nabídne u faktoru s nízkou jistotou
+- [x] Pocit vs. Whoop
+- [x] Na konci check-inu „Na 8 h jdi spát do 23:10“ podle potřeby spánku z Whoopu
+- [x] Spánek a recovery dvě noci před zápasem vs. vlastní hodnocení výkonu
 
-*Později:* regrese se všemi faktory najednou, Rok v kostce (prosinec 2027).
+*Později:* hotové 18. 12. 2026: regrese se všemi faktory najednou (karta ve Spánek a faktory, od 60 nocí, v PR s Whoopem), Rok v kostce (Přehledy → Rok, AI Sonnet), týdenní záloha do Storage.
 
 ## Otevřené otázky
 
