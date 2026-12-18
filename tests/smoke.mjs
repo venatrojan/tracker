@@ -1,6 +1,6 @@
 // Proklikání všech obrazovek v headless Chromiu (390×844), s falešným Firebase.
 // Spuštění: node tests/smoke.mjs   (potřebuje balíček playwright a Chromium)
-// Selže při chybě v konzoli nebo na stránce, nebo když se obrazovka vykresluje přes 1 s.
+// Selže při chybě v konzoli nebo na stránce, nebo když vykreslení obrazovky trvá přes 500 ms.
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -28,12 +28,18 @@ async function scenario(name, { now, data, user, remote }) {
   await page.goto('file://' + root + 'index.html');
   await page.waitForSelector('#viewRoot > *');
 
+  // měří jen vykreslení v appce (render), ne čekání Playwrightu na animace
+  await page.evaluate(() => {
+    const orig = window.render;
+    window.__renderMs = 0;
+    window.render = (...a) => { const t = performance.now(); const r = orig(...a); window.__renderMs = Math.max(window.__renderMs, performance.now() - t); return r; };
+  });
   const timed = async (label, fn) => {
-    const t = Date.now();
+    await page.evaluate(() => { window.__renderMs = 0; });
     await fn();
     await page.waitForTimeout(50);
-    const ms = Date.now() - t - 50;
-    if (ms > 1000) errors.push(`${label}: vykreslení trvalo ${ms} ms`);
+    const ms = Math.round(await page.evaluate(() => window.__renderMs));
+    if (ms > 500) errors.push(`${label}: vykreslení trvalo ${ms} ms`);
   };
   const tap = sel => page.click(sel);
   const back = async () => { if (await page.isVisible('#backBtn')) await page.click('#backBtn'); };
