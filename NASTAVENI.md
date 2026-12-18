@@ -125,9 +125,9 @@ Whoop hodnoty budou „–“, dokud nebude napojený Whoop (sekce E).
 
 ## Po úpravě widgetů (18. 12. 2026)
 
-- [ ] Ve Scriptable nahradit obsah skriptů Tracker kruhy a Tracker kroky novou verzí z `widgety/` (zarovnání na střed,
+- [x] Ve Scriptable nahradit obsah skriptů Tracker kruhy a Tracker kroky novou verzí z `widgety/` (zarovnání na střed,
   tónovaný a průhledný vzhled, kruhy na zamčené obrazovce). Funkce se znovu nasazovat nemusí.
-- [ ] Na zamčenou obrazovku přidat obdélníkový widget Scriptable se Script: Tracker kruhy (4 kroužky vedle sebe)
+- [x] Na zamčenou obrazovku přidat obdélníkový widget Scriptable se Script: Tracker kruhy (4 kroužky vedle sebe)
   a vedle něj kulatý se Script: Tracker kroky.
 - [ ] Znovu nasadit funkce kvůli počítadlu checklistu „x z 4“ ve widgetu:
   ```bash
