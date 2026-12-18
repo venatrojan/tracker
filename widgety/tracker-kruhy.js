@@ -103,7 +103,7 @@ function addRing(parent, ring, o) {
   const icon = centered(s).addImage(SFSymbol.named(ring.symbol).image);
   icon.imageSize = new Size(o.icon, o.icon);
   icon.tintColor = o.lock ? Color.white() : ring.value === null ? C.muted : ring.color;
-  if (o.below) s.addSpacer();
+  if (o.below) { s.addSpacer(); if (o.gap) o.below.addSpacer(o.gap); }
   // u malých kroužků je hodnota pod kroužkem
   const t = centered(o.below || s).addText(ring.value === null ? '–' : ring.value);
   t.font = Font.semiboldSystemFont(o.font);
@@ -148,12 +148,10 @@ if (lock) {
     row.layoutHorizontally();
     [r.recovery, r.spanek, r.skore, r.strain].forEach((ring, i) => {
       if (i) row.addSpacer();
+      // kroužek přímo ve sloupci (v pevné šířce ho iOS ořezával), hodnota pod ním na střed
       const col = row.addStack();
       col.layoutVertically();
-      col.size = new Size(38, 0);
-      const holder = centered(col);
-      col.addSpacer(2);
-      addRing(holder, ring, { lock: true, size: 34, line: 4, icon: 12, font: 13, below: col });
+      addRing(col, ring, { lock: true, size: 34, line: 4, icon: 12, font: 13, below: col, gap: 2 });
     });
   }
 } else if (data.error) {
