@@ -41,9 +41,10 @@ async function scenario(name, { now, data, user, remote }) {
 
   for (const v of ['today', 'tasks', 'checkin', 'stats']) await timed(v, () => tap(`.nav-btn[data-root=${v}]`));
   await timed('statsWeek', () => tap('[data-act=statsWeek][data-v="-7"]'));
-  for (const v of ['openMatches', 'openGoalie', 'openGym', 'openYear']) {
+  for (const v of ['openSleep', 'openMatches', 'openGoalie', 'openGym', 'openYear']) {
     await tap('.nav-btn[data-root=stats]');
     await timed(v, () => tap(`[data-act=${v}]`));
+    if (v === 'openSleep') await timed('sleepExclude', () => tap('[data-act=sleepExclude]'));
     if (v === 'openYear') {
       const day = await page.$('[data-act=heatDay]');
       if (day) { await timed('heatDay', () => day.click()); await back(); }

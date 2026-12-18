@@ -191,6 +191,7 @@ VIEWS.stats = {
       ${goalsCardHtml(mon)}
       ${summaryCardHtml(mon)}
       <section class="stack-8">
+        <button type="button" class="list-row" data-act="openSleep"><span class="t-bold">Spánek a faktory</span><span class="t-muted">Co ovlivňuje tvůj spánek a recovery</span></button>
         ${matchesRowHtml()}
         <button type="button" class="list-row" data-act="openGoalie"><span class="t-bold">Brankář</span><span class="t-muted">Sezóna, čistá konta, hodnocení</span></button>
         <button type="button" class="list-row" data-act="openGym"><span class="t-bold">Posilovna</span><span class="t-muted">Vývoj vah a osobní rekordy</span></button>
