@@ -1,4 +1,4 @@
-// Tracker – kruhy, verze 2026-12-18.7 (Scriptable, malý widget, nebo obdélníkový či kulatý na zamčenou obrazovku)
+// Tracker – kruhy, verze 2026-12-18.8 (Scriptable, malý widget, nebo obdélníkový či kulatý na zamčenou obrazovku)
 // Recovery, délka spánku, výkon spánku a strain z Whoopu ve stylu widgetu Baterie.
 // Obdélníkový na zamčené obrazovce ukáže všechny 4 kroužky vedle sebe. Kulatý ukáže jeden kruh,
 // který vybereš v Parametru widgetu: recovery, spanek, skore nebo strain.
@@ -103,19 +103,36 @@ function addRing(parent, ring, o) {
   const icon = centered(s).addImage(SFSymbol.named(ring.symbol).image);
   icon.imageSize = new Size(o.icon, o.icon);
   icon.tintColor = o.lock ? Color.white() : ring.value === null ? C.muted : ring.color;
-  if (o.below) { s.addSpacer(); if (o.gap) o.below.addSpacer(o.gap); }
-  // u malých kroužků je hodnota pod kroužkem
-  // řádek s hodnotou má pevnou šířku jako kroužek, jinak si sloupce bralo místo nerovnoměrně a poslední text se zmenšil
-  let line = s;
-  if (o.below) { line = centered(o.below); line.size = new Size(o.size + 4, 0); line.addSpacer(); }
-  else line = centered(s);
-  const t = line.addText(ring.value === null ? '–' : ring.value);
+  const t = centered(s).addText(ring.value === null ? '–' : ring.value);
   t.font = Font.semiboldSystemFont(o.font);
   t.textColor = o.lock || ring.value !== null ? C.text : C.muted;
-  if (!o.below) t.minimumScaleFactor = 0.6; // pod kroužky se písmo nezmenšuje, aby bylo všude stejné
+  t.minimumScaleFactor = 0.6;
   t.lineLimit = 1;
-  if (o.below) line.addSpacer();
-  else s.addSpacer();
+  s.addSpacer();
+}
+
+// Sloupec pro obdélník na zamčené obrazovce: kroužek i hodnota pod ním nakreslené do jednoho obrázku
+// s pevnou šířkou. Pružné mezery mají v iOS minimální šířku a v úzkém obdélníku obsah přetékal a ořezával se.
+const COL_W = 36, COL_H = 52, COL_RING = 32;
+function addRectColumn(parent, ring) {
+  const dc = new DrawContext();
+  dc.size = new Size(COL_W, COL_H);
+  dc.opaque = false;
+  dc.respectScreenScale = true;
+  dc.drawImageInRect(ringImage(ring.value === null ? 0 : ring.fraction, Color.white(), new Color('#FFFFFF', 0.25), COL_RING, 4), new Rect((COL_W - COL_RING) / 2, 0, COL_RING, COL_RING));
+  dc.setFont(Font.semiboldSystemFont(13));
+  dc.setTextColor(Color.white());
+  dc.setTextAlignedCenter();
+  dc.drawTextInRect(ring.value === null ? '–' : ring.value, new Rect(0, COL_RING + 3, COL_W, COL_H - COL_RING - 3));
+  const col = parent.addStack();
+  col.size = new Size(COL_W, COL_H);
+  col.backgroundImage = dc.getImage();
+  col.layoutVertically();
+  col.addSpacer((COL_RING - 12) / 2);
+  const icon = centered(col).addImage(SFSymbol.named(ring.symbol).image);
+  icon.imageSize = new Size(12, 12);
+  icon.tintColor = Color.white();
+  col.addSpacer();
 }
 
 function ringsOf(data) {
@@ -152,11 +169,8 @@ if (lock) {
     const row = w.addStack();
     row.layoutHorizontally();
     [r.recovery, r.spanek, r.skore, r.strain].forEach((ring, i) => {
-      if (i) row.addSpacer();
-      // kroužek přímo ve sloupci (v pevné šířce ho iOS ořezával), hodnota pod ním na střed
-      const col = row.addStack();
-      col.layoutVertically();
-      addRing(col, ring, { lock: true, size: 34, line: 4, icon: 12, font: 13, below: col, gap: 2 });
+      if (i) row.addSpacer(4);
+      addRectColumn(row, ring);
     });
   }
 } else if (data.error) {
