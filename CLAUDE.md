@@ -123,7 +123,7 @@ Platí, dokud je Václav nezmění. Při změně uprav i tenhle seznam.
 
 **Testování v cloudu**
 - `node tests/smoke.mjs`: proklikne všechny obrazovky (falešný Firebase `tests/firebase-mock.js`, 2 roky umělých dat
-  z `tests/seed.mjs`, změna času, Silvestr, 29. 2.), selže na chybě v konzoli nebo vykreslení přes 1 s. Běží i na GitHubu
+  z `tests/seed.mjs`, změna času, Silvestr, 29. 2.), selže na chybě v konzoli nebo vykreslení přes 500 ms. Běží i na GitHubu
   (`.github/workflows/test.yml`) po každém pushi. Novou obrazovku do testu přidat.
 - Chyby z iPhonu se ukládají do `tracker/{uid}/meta/errors` a ukazuje je Nastavení → Chyby appky.
 - `gstatic.com` je v cloudové session blokovaný, Firebase se tam nenačte. Frontend se testuje přes `file://`
