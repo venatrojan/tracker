@@ -7,12 +7,13 @@ import { defineSecret, defineString } from 'firebase-functions/params';
 import * as logger from 'firebase-functions/logger';
 import { initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
+import { getStorage } from 'firebase-admin/storage';
 import Anthropic from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { z } from 'zod';
 import * as webpush from 'web-push';
 import { randomBytes } from 'node:crypto';
-import { socialMinutes, toKgSets, pragueNow, decideNotifications, whoopDays, whoopSignatureOk, wakeNotification, bedtimeHint, whoopTrends, addDayKey, widgetPayload, tokenOk } from './lib.js';
+import { socialMinutes, toKgSets, pragueNow, decideNotifications, whoopDays, whoopSignatureOk, wakeNotification, bedtimeHint, whoopTrends, addDayKey, widgetPayload, tokenOk, backupsToDelete, BACKUP_KEEP } from './lib.js';
 
 initializeApp();
 const db = getFirestore();
@@ -492,6 +493,53 @@ export const weeklySummary = onCall({ secrets: [ANTHROPIC_API_KEY], timeoutSecon
   return { summary: out.summary.trim(), goals: out.goals.map(g => g.trim()).filter(Boolean).slice(0, 3) };
 });
 
+// ==================== Rok v kostce ====================
+// Shrnutí roku z čísel spočítaných ve frontendu, větší model (párkrát ročně). Výsledek se uloží do meta/year_RRRR.
+const YEAR_MODEL = 'claude-sonnet-5-5';
+const YearSchema = z.object({
+  summary: z.string(),
+  highlights: z.array(z.string())
+});
+const YEAR_PROMPT = 'Jsi trenér a analytik dat. Dostaneš souhrnná čísla jednoho roku z osobního trackeru sportovce ' +
+  '(fotbalový brankář, student, posilovna): spánek a recovery z Whoopu, check-iny, checklist návyků, zápasy, posilovna, úkoly, káva, alkohol ' +
+  'a nejsilnější vlivy na spánek (s jistotou slovem). Chybějící hodnoty (null) nekomentuj.\n' +
+  'summary: česky 6–8 vět, jako osobní ohlédnutí za rokem. Hlavně fakta s konkrétními čísly, co se povedlo a co ne, ' +
+  'nejlepší a nejhorší měsíc, souvislosti spánku jen podle dodaných vlivů a s jejich jistotou. Zakonči jednou větou, na co se zaměřit příští rok. ' +
+  'Tón: věcný, s lehkým nádechem trenéra, tykej, bez emoji a vykřičníků, desetinná čárka. Nevymýšlej čísla, která v datech nejsou.\n' +
+  'highlights: 3 krátké vrcholy roku, každý nejvýš 60 znaků.';
+
+export const yearSummary = onCall({ secrets: [ANTHROPIC_API_KEY], timeoutSeconds: 120 }, async req => {
+  const uid = requireOwner(req);
+  const json = JSON.stringify(req.data || {});
+  const year = String(req.data?.year || '');
+  if (!/^\d{4}$/.test(year) || json.length > 40000) throw new HttpsError('invalid-argument', 'Chybí nebo jsou moc velká data roku.');
+  if (!(await countAiCall(uid))) throw new HttpsError('resource-exhausted', 'Dnešní limit AI volání je vyčerpaný.');
+
+  const client = new Anthropic({ apiKey: ANTHROPIC_API_KEY.value() });
+  let resp;
+  try {
+    resp = await client.messages.parse({
+      model: YEAR_MODEL,
+      max_tokens: 3000,
+      system: YEAR_PROMPT,
+      output_config: { effort: 'medium', format: zodOutputFormat(YearSchema) },
+      messages: [{ role: 'user', content: 'Data roku (JSON):\n' + json }]
+    });
+  } catch (err) {
+    logger.error('Claude API chyba', { kind: 'year', status: err.status, message: err.message });
+    if (err instanceof Anthropic.RateLimitError) throw new HttpsError('resource-exhausted', 'Claude API je přetížené, zkus to za chvíli.');
+    if (err instanceof Anthropic.AuthenticationError) throw new HttpsError('failed-precondition', 'Neplatný API klíč ke Claude.');
+    throw new HttpsError('unavailable', 'Claude API teď neodpovídá, zkus to znovu.');
+  }
+  logger.info('Claude usage', { kind: 'year', stop: resp.stop_reason, usage: resp.usage });
+  if (resp.stop_reason === 'refusal' || resp.stop_reason === 'max_tokens' || !resp.parsed_output) {
+    throw new HttpsError('internal', 'Shrnutí se nepovedlo, zkus to znovu.');
+  }
+  const out = { summary: resp.parsed_output.summary.trim(), highlights: resp.parsed_output.highlights.map(h => h.trim()).filter(Boolean).slice(0, 3), at: Date.now() };
+  await rootRef(uid).collection('meta').doc('year_' + year).set(out);
+  return out;
+});
+
 // ==================== Widgety na ploše (Scriptable) ====================
 // GET s hlavičkou Authorization: Bearer <WIDGET_TOKEN>, vrací jen dnešní data vlastníka. Nic nezapisuje.
 export const trackerWidget = onRequest({ secrets: [WIDGET_TOKEN] }, async (req, res) => {
@@ -506,4 +554,29 @@ export const trackerWidget = onRequest({ secrets: [WIDGET_TOKEN] }, async (req, 
   res.json({ ...widgetPayload({
     key, day: daySnap.data(), whoop: whoopSnap.data(), settings: rootSnap.exists ? rootSnap.data().settings : null
   }), at: Date.now() });
+});
+
+// ==================== Týdenní záloha do Firebase Storage ====================
+// Neděle 3:30: celý strom tracker/{uid} (kořen + všechny podkolekce kromě push) jako JSON do tracker-zalohy/{uid}/RRRR-MM-DD.json.
+// Drží se posledních BACKUP_KEEP záloh. Stav v meta/backup, ukazuje ho Nastavení → Export dat. Klientská pravidla Storage nic nepovolují.
+export const weeklyBackup = onSchedule({ schedule: '30 3 * * 0', timeZone: 'Europe/Prague', timeoutSeconds: 300, memory: '512MiB' }, async () => {
+  const uid = OWNER_UID.value();
+  const root = rootRef(uid);
+  const rootSnap = await root.get();
+  const out = { exportedAt: new Date().toISOString(), uid, root: rootSnap.exists ? rootSnap.data() : null, collections: {} };
+  let docs = 0;
+  for (const col of await root.listCollections()) {
+    if (col.id === 'push') continue;
+    const snap = await col.get();
+    out.collections[col.id] = {};
+    snap.forEach(d => { out.collections[col.id][d.id] = d.data(); docs++; });
+  }
+  const body = JSON.stringify(out);
+  const bucket = getStorage().bucket();
+  const prefix = 'tracker-zalohy/' + uid + '/';
+  await bucket.file(prefix + pragueNow(new Date()).key + '.json').save(body, { contentType: 'application/json', resumable: false });
+  const [files] = await bucket.getFiles({ prefix });
+  await Promise.all(backupsToDelete(files.map(f => f.name), BACKUP_KEEP).map(n => bucket.file(n).delete()));
+  await root.collection('meta').doc('backup').set({ at: Date.now(), bytes: body.length, docs, kept: Math.min(files.length, BACKUP_KEEP) });
+  logger.info('Záloha hotová', { bytes: body.length, docs });
 });

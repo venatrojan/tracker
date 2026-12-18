@@ -312,3 +312,10 @@ export function tokenOk(expected, header) {
   const a = Buffer.from(expected), b = Buffer.from(m[1]);
   return a.length === b.length && timingSafeEqual(a, b);
 }
+
+// ==================== Zálohy ====================
+export const BACKUP_KEEP = 26; // půl roku nedělí
+// Názvy souborů záloh (…/RRRR-MM-DD.json), které se mají smazat: všechny kromě `keep` nejnovějších
+export function backupsToDelete(names, keep) {
+  return names.filter(n => /\d{4}-\d{2}-\d{2}\.json$/.test(n)).sort().reverse().slice(keep);
+}

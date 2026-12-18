@@ -134,6 +134,18 @@ Whoop hodnoty budou „–“, dokud nebude napojený Whoop (sekce E).
   cd tracker && git pull && firebase deploy --only functions:tracker
   ```
 
+## G. Záloha a Rok v kostce (18. 12. 2026)
+
+- [ ] Zapnout Storage: [Firebase konzole](https://console.firebase.google.com/project/kavovy-denik-b303c/storage) → **Storage** → **Začít**
+  (pokud tam už bucket je, nic nedělej). Režim pravidel „produkční“ (nic nepovoleno), umístění `europe-west1` nebo co nabídne.
+  Zálohy zapisují jen funkce, appka do Storage nesahá.
+- [ ] Znovu nasadit funkce (přibude `weeklyBackup` a `yearSummary`):
+  ```bash
+  cd tracker && git pull && firebase deploy --only functions:tracker
+  ```
+  Kdyby se ptal na zapnutí Cloud Storage API, potvrď.
+- [ ] V neděli po 3:30 zkontrolovat v appce Nastavení → Export dat, že je tam „poslední záloha“.
+
 ## E. Whoop (až bude náramek)
 
 14. [Whoop Developer Dashboard](https://developer-dashboard.whoop.com) → přihlásit se Whoop účtem → Create Team → **Create App**:

@@ -235,6 +235,7 @@ VIEWS.year = {
         <div class="row-between t-muted"><span>Bez dat</span><span class="heat-legend">${[1, 2, 3, 4].map(l => `<span class="heat-cell l${l}"></span>`).join('')}</span><span>Nejlíp</span></div>
         <p class="t-muted">Klepnutí na den otevře jeho záznam.</p>
       </section>
+      <button type="button" class="list-row" data-act="openWrapped"><span class="t-bold">Rok v kostce ${y}</span><span class="t-muted">Čísla roku a ohlédnutí od AI</span></button>
       <section class="card stack-12">
         <h2 class="t-title">Po měsících</h2>
         ${withData.length ? `<div class="check-list">${withData.map(([name, v, n]) => statRow(name.charAt(0).toUpperCase() + name.slice(1), m.fmt(v) + ' (' + n + ' ' + plural(n, 'den', 'dny', 'dní') + ')')).join('')}</div>` : '<p class="t-muted">Zatím bez dat.</p>'}
@@ -246,3 +247,109 @@ ACTIONS.heatYear = d => { ui.heatYear = (ui.heatYear || Number(todayKey().slice(
 ACTIONS.heatMetric = d => { ui.heatMetric = d.v; render(); };
 ACTIONS.heatDay = d => { ui.date = d.v; ui.ci = null; switchRoot('checkin'); };
 ACTIONS.openYear = () => pushRoute('year');
+
+// ==================== Rok v kostce ====================
+// Čísla roku spočítaná tady, AI (funkce yearSummary) z nich napíše ohlédnutí. Uložené shrnutí je v meta/year_RRRR.
+function yearNumbers(y) {
+  const t = todayKey();
+  const keys = [];
+  for (let k = y + '-01-01'; k <= y + '-12-31' && k <= t; k = addDays(k, 1)) keys.push(k);
+  const days = keys.map(k => store.days[k]).filter(Boolean);
+  const acts = Object.values(store.activities).filter(a => a.date.slice(0, 4) === String(y));
+  const w = keys.map(k => whoopOf(k)).filter(Boolean);
+  const months = MONTHS.map((name, i) => {
+    const ks = keys.filter(k => Number(k.slice(5, 7)) === i + 1);
+    return { name, sleep: avg(ks.map(k => (whoopOf(k) || {}).sleepMin)), recovery: avg(ks.map(k => (whoopOf(k) || {}).recovery)),
+      checklist: avg(ks.map(k => HEAT_METRICS.checklist.val(k))), mood: avg(ks.map(k => (store.days[k] || {}).mood)) };
+  }).filter(m => m.checklist !== null || m.sleep !== null);
+  const matches = acts.filter(a => a.type === 'football_match');
+  const gym = acts.filter(a => a.type === 'gym');
+  const g = goalieStats(matches);
+  const round = v => v === null ? null : Math.round(v * 10) / 10;
+  let factors = [];
+  if (typeof sleepFactors === 'function') {
+    const nights = sleepNights(true).filter(n => n.key.slice(0, 4) === String(y));
+    factors = sleepFactors().map(f => factorResult(f, nights)).filter(r => r.ready && r.conf !== 'nízká')
+      .map(r => ({ factor: r.f.label, best: r.best.label, worst: r.worst.label, sleepDiffMin: Math.round(r.diff), confidence: r.conf }));
+  }
+  return {
+    year: y,
+    daysWithRecord: days.length, checkins: days.filter(d => d.checkinDone).length,
+    checklistPct: round(avg(keys.map(k => HEAT_METRICS.checklist.val(k)))),
+    mood: round(avg(days.map(d => d.mood))),
+    sleepMin: w.length ? Math.round(avg(w.map(x => x.sleepMin))) : null,
+    recovery: round(avg(w.map(x => x.recovery))), steps: w.length ? Math.round(avg(w.map(x => x.steps))) : null,
+    months: months.map(m => ({ month: m.name, sleepMin: m.sleep === null ? null : Math.round(m.sleep), recovery: round(m.recovery), checklistPct: round(m.checklist), mood: round(m.mood) })),
+    matches: { played: g.n, minutes: g.minutes, cleanSheets: g.clean, conceded: g.conceded, wins: g.win, draws: g.draw, losses: g.loss, rating: round(g.rating) },
+    gym: { sessions: gym.length, totalKg: Math.round(gym.reduce((s, a) => s + (Number(a.totalKg) || 0), 0)) },
+    otherActivities: acts.filter(a => a.type !== 'gym' && a.type !== 'football_match').length,
+    tasksDone: Object.values(store.tasks).filter(x => x.done && taskDoneDay(x) && taskDoneDay(x).slice(0, 4) === String(y)).length,
+    coffees: days.reduce((s, d) => s + ((d.coffeeDiary || {}).count || 0) + (d.caffeineExtra || []).length, 0),
+    alcohol: days.reduce((s, d) => s + sumAlcohol(d.alcohol), 0),
+    sleepFactors: factors
+  };
+}
+
+VIEWS.wrapped = {
+  title: 'Rok v kostce',
+  render() {
+    const y = ui.heatYear || Number(todayKey().slice(0, 4));
+    const n = yearNumbers(y);
+    const ai = (ui.wrappedAi || {})[y];
+    if (ai === undefined && cloudReady()) loadYearSummary(y);
+    const rows = [
+      ['Dny se záznamem', fmtNum(n.daysWithRecord) + ' (check-in ' + fmtNum(n.checkins) + ')'],
+      ['Checklist', n.checklistPct === null ? '–' : fmtNum(n.checklistPct) + ' %'],
+      ['Ranní pocit', n.mood === null ? '–' : fmtNum(n.mood, 1)],
+      ['Spánek', n.sleepMin === null ? '–' : fmtSleep(n.sleepMin)],
+      ['Recovery', n.recovery === null ? '–' : fmtNum(n.recovery) + ' %'],
+      ['Kroky denně', n.steps === null ? '–' : fmtNum(n.steps)],
+      ['Zápasy', fmtNum(n.matches.played) + (n.matches.played ? ', čistá konta ' + n.matches.cleanSheets : '')],
+      ['Posilovna', fmtNum(n.gym.sessions) + '×' + (n.gym.totalKg ? ', ' + fmtNum(n.gym.totalKg / 1000, 1) + ' t' : '')],
+      ['Hotové úkoly', fmtNum(n.tasksDone)],
+      ['Káva', fmtNum(n.coffees)],
+      ['Alkohol', fmtNum(n.alcohol)]
+    ];
+    const best = n.months.filter(m => m.checklistPct !== null).sort((a, b) => b.checklistPct - a.checklistPct)[0];
+    return `<div class="stack-20">
+      <h2 class="t-hero">${y}</h2>
+      <section class="card stack-12">
+        <h2 class="t-title">V číslech</h2>
+        <div class="check-list">${rows.map(([l, v]) => statRow(l, v)).join('')}</div>
+        ${best ? `<p class="t-muted">Nejlepší měsíc podle checklistu: ${esc(best.month)} (${fmtNum(best.checklistPct)}&nbsp;%).</p>` : ''}
+      </section>
+      ${n.sleepFactors.length ? `<section class="card stack-12"><h2 class="t-title">Spánek</h2><div class="check-list">${n.sleepFactors.map(f => statRow(esc(f.factor), f.best + ', jistota ' + f.confidence)).join('')}</div></section>` : ''}
+      <section class="card stack-12">
+        <h2 class="t-title">Ohlédnutí od AI</h2>
+        ${ai && ai.summary ? `<p>${esc(ai.summary)}</p>${(ai.highlights || []).length ? `<div class="check-list">${ai.highlights.map(h => `<div class="check-row ro-row"><span>${esc(h)}</span></div>`).join('')}</div>` : ''}` : '<p class="t-muted">Shrnutí roku napíše Claude Sonnet z čísel nahoře. Stojí pár korun, dává smysl v prosinci.</p>'}
+        ${ui.wrappedError ? `<p class="t-danger" role="alert">${esc(ui.wrappedError)}</p>` : ''}
+        ${ui.wrappedBusy ? '<p class="t-muted" role="status">Píšu shrnutí…</p>' : `<button type="button" class="btn ${ai && ai.summary ? 'btn-sec' : 'btn-primary'} btn-full" data-act="wrappedAi"${cloudReady() ? '' : ' disabled'}>${ai && ai.summary ? 'Napsat znovu' : 'Napsat shrnutí roku'}</button>`}
+        ${cloudReady() ? '' : '<p class="t-muted">Nejdřív se přihlas v Nastavení.</p>'}
+      </section>
+    </div>`;
+  }
+};
+
+async function loadYearSummary(y) {
+  ui.wrappedAi = { ...(ui.wrappedAi || {}), [y]: null };
+  try {
+    const snap = await rootRef().collection('meta').doc('year_' + y).get();
+    if (snap.exists) { ui.wrappedAi[y] = snap.data(); if (currentRoute().view === 'wrapped') render(); }
+  } catch (e) {}
+}
+
+ACTIONS.wrappedAi = async () => {
+  const y = ui.heatYear || Number(todayKey().slice(0, 4));
+  ui.wrappedBusy = true;
+  ui.wrappedError = '';
+  render();
+  try {
+    const r = await callFn('yearSummary', yearNumbers(y));
+    ui.wrappedAi = { ...(ui.wrappedAi || {}), [y]: r };
+  } catch (err) {
+    ui.wrappedError = callErrorText(err);
+  }
+  ui.wrappedBusy = false;
+  render();
+};
+ACTIONS.openWrapped = () => pushRoute('wrapped');

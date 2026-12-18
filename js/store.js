@@ -471,6 +471,7 @@ function startSync() {
     sync.unsubs.push(root.collection('matches').onSnapshot(s => applySnapshot('matches', s), onSyncError));
     sync.unsubs.push(root.collection('weeks').onSnapshot(s => applySnapshot('weeks', s), onSyncError));
     sync.unsubs.push(root.collection('experiments').onSnapshot(s => applySnapshot('experiments', s), onSyncError));
+    sync.unsubs.push(root.collection('meta').doc('backup').onSnapshot(snap => { sync.backup = snap.exists ? snap.data() : null; }, () => {}));
     sync.unsubs.push(root.onSnapshot(snap => {
       const r = snap.exists ? snap.data() : null;
       if (r && (r.settingsUpdatedAt || 0) > store.settingsUpdatedAt) {

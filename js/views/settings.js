@@ -366,7 +366,8 @@ function exportHtml() {
       ${Object.entries({ days: 'Dny', activities: 'Aktivity', sets: 'Série posilovny', tasks: 'Úkoly', matches: 'Zápasy', goals: 'Cíle týdnů' })
         .map(([k, l]) => `<button type="button" class="btn btn-sec" data-act="exportCsv" data-k="${k}">${l}</button>`).join('')}
     </div>
-    <button type="button" class="btn btn-sec btn-full" data-act="exportJson">Záloha všech dat (JSON)</button>`;
+    <button type="button" class="btn btn-sec btn-full" data-act="exportJson">Záloha všech dat (JSON)</button>
+    <p class="t-muted">${sync.backup ? 'Automatická záloha do Firebase Storage každou neděli, poslední ' + esc(new Date(sync.backup.at).toLocaleDateString('cs-CZ')) + ' (' + fmtNum(sync.backup.bytes / 1e6, 1) + ' MB).' : 'Automatická záloha do Firebase Storage každou neděli, zatím žádná.'}</p>`;
 }
 
 ACTIONS.exportCsv = d => {

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
-import { socialMinutes, toKgSets, pragueNow, decideNotifications, morningMessage, whoopDays, cycleDayKey, whoopSignatureOk, wakeNotification, eveningTime, bedtimeHint, whoopTrends, addDayKey, matchEveMessage, widgetPayload, tokenOk } from './lib.js';
+import { socialMinutes, toKgSets, pragueNow, decideNotifications, morningMessage, whoopDays, cycleDayKey, whoopSignatureOk, wakeNotification, eveningTime, bedtimeHint, whoopTrends, addDayKey, matchEveMessage, widgetPayload, tokenOk, backupsToDelete } from './lib.js';
 
 // 17. 12. 2026 je zimní čas: Praha = UTC+1
 const at = hm => Date.parse('2026-12-17T' + hm + ':00+01:00');
@@ -231,4 +231,10 @@ test('forma podle zátěže a trendy HRV a tepu', () => {
   h['2026-12-17'] = { hrv: 61, rhr: 53 };
   assert.deepEqual([whoopTrends(h, '2026-12-17').hrvTrend, whoopTrends(h, '2026-12-17').rhrTrend], ['flat', 'flat']);
   assert.deepEqual(whoopTrends({ '2026-12-16': { strain: 10, hrv: 50 } }, '2026-12-17'), { acwr: null, form: null, hrvAvg: null, hrvTrend: null, rhrAvg: null, rhrTrend: null });
+});
+
+test('zálohy: drží se jen nejnovější', () => {
+  const names = ['p/2027-01-03.json', 'p/2027-01-17.json', 'p/2027-01-10.json', 'p/readme.txt'];
+  assert.deepEqual(backupsToDelete(names, 2), ['p/2027-01-03.json']);
+  assert.deepEqual(backupsToDelete(names, 5), []);
 });

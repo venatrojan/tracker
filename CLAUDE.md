@@ -102,6 +102,10 @@ Platí, dokud je Václav nezmění. Při změně uprav i tenhle seznam.
   parametry `OWNER_UID`, `VAPID_PUBLIC_KEY`.
 - `trackerWidget` (HTTP GET, `Authorization: Bearer` = secret `WIDGET_TOKEN`): jen čte dnešek vlastníka (Whoop z `whoop/{den}`, nebo `day.whoop`, a checklist)
   pro Scriptable widgety ve `widgety/` (kruhy, kroky, checklist). Skripty jsou samostatné, společná část je zkopírovaná v každém.
+- `weeklyBackup` (neděle 3:30): celý `tracker/{uid}` kromě `push` jako JSON do Storage `tracker-zalohy/{uid}/RRRR-MM-DD.json`,
+  drží 26 posledních, stav v `meta/backup` (ukazuje Nastavení → Export dat).
+- `yearSummary`: Rok v kostce (Přehledy → Rok → Rok v kostce), model `claude-sonnet-5-5`, čísla počítá `yearNumbers(rok)` ve frontendu,
+  výsledek v `meta/year_RRRR`, počítá se do denního limitu AI.
 - Testy logiky: `cd functions && npm test`.
 
 **Design a pohyb**
