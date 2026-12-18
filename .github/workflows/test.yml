@@ -1,0 +1,17 @@
+# Po každém pushi: testy logiky Cloud Functions a proklikání appky v headless Chromiu (tests/smoke.mjs)
+name: Testy
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Testy funkcí
+        run: cd functions && npm ci && npm test
+      - name: Playwright
+        run: npm install --no-save playwright && npx playwright install --with-deps chromium
+      - name: Proklikání appky
+        run: node tests/smoke.mjs

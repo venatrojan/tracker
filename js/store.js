@@ -388,7 +388,9 @@ function applySnapshot(col, snap) {
 
 function onSyncError(err) { setSyncError(err); }
 
-if (fbAuth && fbDb) {
+// Spouští main.js, až jsou načtené všechny skripty (notifyChange je v app.js)
+function startSync() {
+  if (!fbAuth || !fbDb) return;
   fbAuth.onAuthStateChanged(user => {
     sync.unsubs.forEach(f => f());
     sync.unsubs = [];
