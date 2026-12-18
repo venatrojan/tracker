@@ -105,12 +105,17 @@ function addRing(parent, ring, o) {
   icon.tintColor = o.lock ? Color.white() : ring.value === null ? C.muted : ring.color;
   if (o.below) { s.addSpacer(); if (o.gap) o.below.addSpacer(o.gap); }
   // u malých kroužků je hodnota pod kroužkem
-  const t = centered(o.below || s).addText(ring.value === null ? '–' : ring.value);
+  // řádek s hodnotou má pevnou šířku jako kroužek, jinak si sloupce bralo místo nerovnoměrně a poslední text se zmenšil
+  let line = s;
+  if (o.below) { line = centered(o.below); line.size = new Size(o.size + 4, 0); line.addSpacer(); }
+  else line = centered(s);
+  const t = line.addText(ring.value === null ? '–' : ring.value);
   t.font = Font.semiboldSystemFont(o.font);
   t.textColor = o.lock || ring.value !== null ? C.text : C.muted;
   t.minimumScaleFactor = 0.6;
   t.lineLimit = 1;
-  if (!o.below) s.addSpacer();
+  if (o.below) line.addSpacer();
+  else s.addSpacer();
 }
 
 function ringsOf(data) {
