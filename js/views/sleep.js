@@ -350,7 +350,7 @@ function experimentsHtml(results) {
     html += `<section class="card stack-12">
       <h2 class="t-title">Hotové pokusy</h2>
       ${done.map(x => `<div class="stack-8"><p class="t-bold">${esc(x.title)}</p><p class="t-muted">${esc(shortDay(x.start))} – ${esc(shortDay(expResult(x).last))}</p>${expRowsHtml(expResult(x))}
-        <button type="button" class="btn btn-link" data-act="expDelete" data-id="${esc(x.id)}">Smazat pokus</button></div>`).join('')}
+        <button type="button" class="btn btn-link" data-act="expDelete" data-id="${esc(x.id)}">${ui.expConfirm === x.id ? 'Opravdu smazat' : 'Smazat pokus'}</button></div>`).join('')}
     </section>`;
   }
   return html;
@@ -368,7 +368,14 @@ ACTIONS.expStop = d => {
   toast('Pokus ukončený');
   render();
 };
-ACTIONS.expDelete = d => { deleteExperiment(d.id); render(); };
+// Smazání na dvě klepnutí
+ACTIONS.expDelete = d => {
+  if (ui.expConfirm !== d.id) { ui.expConfirm = d.id; render(); return; }
+  ui.expConfirm = null;
+  deleteExperiment(d.id);
+  toast('Pokus smazán');
+  render();
+};
 
 VIEWS.sleep.bind = () => {
   const form = document.getElementById('expForm');
