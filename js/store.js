@@ -106,6 +106,12 @@ function rootRef() {
   return sync.user && fbDb ? fbDb.collection('tracker').doc(sync.user.uid) : null;
 }
 
+// Záznam chyb (util.js) se po přihlášení zrcadlí do meta/errors
+function uploadErrors() {
+  const root = rootRef();
+  if (root) root.collection('meta').doc('errors').set({ list: loadErrors(), updatedAt: Date.now() }).catch(() => {});
+}
+
 function setSyncError(err) {
   sync.status = 'error';
   sync.error = formatFbError(err);
@@ -398,6 +404,7 @@ if (fbAuth && fbDb) {
     sync.status = 'syncing';
     notifyChange('auth');
     pushDirty();
+    uploadErrors();
     const root = rootRef();
     sync.unsubs.push(root.collection('days').onSnapshot(s => applySnapshot('days', s), onSyncError));
     sync.unsubs.push(root.collection('activities').onSnapshot(s => applySnapshot('activities', s), onSyncError));
