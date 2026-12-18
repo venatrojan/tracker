@@ -129,6 +129,10 @@ Whoop hodnoty budou „–“, dokud nebude napojený Whoop (sekce E).
   tónovaný a průhledný vzhled, kruhy na zamčené obrazovce). Funkce se znovu nasazovat nemusí.
 - [ ] Na zamčenou obrazovku přidat obdélníkový widget Scriptable se Script: Tracker kruhy (4 kroužky vedle sebe)
   a vedle něj kulatý se Script: Tracker kroky.
+- [ ] Znovu nasadit funkce kvůli počítadlu checklistu „x z 4“ ve widgetu:
+  ```bash
+  cd tracker && git pull && firebase deploy --only functions:tracker
+  ```
 
 ## E. Whoop (až bude náramek)
 

@@ -81,8 +81,7 @@ VIEWS.today = {
     const key = todayKey(); // Dnešek je vždy dnešek, starší dny jsou v check-inu
     const d = getDay(key);
     const items = checklistItems(key);
-    const known = items.filter(i => i.done !== null);
-    const doneCount = known.filter(i => i.done).length;
+    const doneCount = items.filter(i => i.done).length;
 
     return `<div class="stack-20">
       <p class="t-muted">${esc(fmtDay(key))}</p>
@@ -93,7 +92,7 @@ VIEWS.today = {
       <section class="card stack-12">
         <div class="row-between">
           <h2 class="t-title">Checklist</h2>
-          <span class="t-hero">${doneCount}<span class="t-muted t-title"> z ${known.length}</span></span>
+          <span class="t-hero">${doneCount}<span class="t-muted t-title"> z ${items.length}</span></span>
         </div>
         <div class="check-list">${items.map(checkRowHtml).join('')}</div>
       </section>

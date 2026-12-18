@@ -68,6 +68,7 @@ Platí, dokud je Václav nezmění. Při změně uprav i tenhle seznam.
 - Spodní lišta Dnešek | Úkoly | Check-in | Přehledy, Nastavení je podobrazovka z ikonky vpravo nahoře na Dnešku.
 - Pocit 1–10 (`moodScale: 10`, starší 1–5 přepočítá `migrateMood`). Notifikace otevírá `?go=mood`.
 - Denní checklist: kroky, spánek, ranní a večerní suplementy (sociální sítě vyřazené, screen time se nahrává až večer).
+  Počítadlo je vždy „x z 4“, i když hodnota z Whoopu ještě chybí (na Dnešku i ve widgetu).
 - Whoop se ukládá ke dni jako `whoop: { recovery, sleepMin, strain, steps }`, dlaždice a checklist ho čtou, až bude.
 - Kávový deník: čte se `users/{uid}` → `coffees[].brews[].createdAt`, snímek se uloží ke dni při check-inu.
 
