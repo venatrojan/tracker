@@ -121,6 +121,8 @@ VIEWS.settings = {
       ${sectionHtml('whoop', 'Whoop', whoopSettingsHtml)}
       ${sectionHtml('export', 'Export dat', exportHtml)}
 
+      ${sectionHtml('errors', 'Chyby appky', errorsHtml)}
+
       ${sectionHtml('account', 'Účet', () => accountHtml() + wipeHtml())}
 
       <p class="t-muted">Verze ${esc(window.APP_VERSION || '')}</p>
@@ -186,6 +188,18 @@ ACTIONS.secToggle = d => {
   ui.openSec = { ...(ui.openSec || {}), [d.k]: !(ui.openSec || {})[d.k] };
   render();
 };
+function errorsHtml() {
+  const list = loadErrors();
+  if (!list.length) return '<p class="t-muted">Zatím žádné chyby.</p>';
+  return `<p class="t-muted">Posledních ${list.length}, ukládají se i do Firestore (meta/errors).</p>
+    <div class="stack-8">${list.map(e => `<div class="list-row-static">
+      <div class="t-muted">${esc(new Date(e.at).toLocaleString('cs-CZ'))} · ${esc(e.view)} · ${esc(e.v)}</div>
+      <div>${esc(e.msg)}</div>
+    </div>`).join('')}</div>
+    <button type="button" class="btn btn-sec" data-act="clearErrors">Smazat záznam</button>`;
+}
+ACTIONS.clearErrors = () => { localStorage.removeItem(ERR_KEY); uploadErrors(); render(); };
+
 ACTIONS.wipeAsk = () => { ui.wipeConfirm = true; render(); };
 ACTIONS.wipeCancel = () => { ui.wipeConfirm = false; render(); };
 ACTIONS.wipeDo = () => {

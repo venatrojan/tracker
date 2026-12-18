@@ -58,3 +58,17 @@ function clone(o) { return JSON.parse(JSON.stringify(o)); }
 // Stejná křivka jako --ease-out v CSS
 const EASE_OUT = 'cubic-bezier(0.23, 1, 0.32, 1)';
 const reducedMotion = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ==================== Záznam chyb ====================
+// Posledních 20 chyb v localStorage a po přihlášení v tracker/{uid}/meta/errors, ukáže je Nastavení
+const ERR_KEY = 'tracker_errors';
+function loadErrors() { try { return JSON.parse(localStorage.getItem(ERR_KEY) || '[]'); } catch (e) { return []; } }
+function logError(msg, stack) {
+  const list = loadErrors();
+  const view = typeof ui !== 'undefined' && ui.stack ? ui.stack[ui.stack.length - 1].view : '';
+  list.unshift({ at: Date.now(), msg: String(msg || '').slice(0, 300), stack: String(stack || '').slice(0, 600), v: window.APP_VERSION || '', view });
+  try { localStorage.setItem(ERR_KEY, JSON.stringify(list.slice(0, 20))); } catch (e) {}
+  if (typeof uploadErrors === 'function') uploadErrors();
+}
+window.addEventListener('error', e => logError(e.message, e.error && e.error.stack));
+window.addEventListener('unhandledrejection', e => logError((e.reason && e.reason.message) || e.reason, e.reason && e.reason.stack));

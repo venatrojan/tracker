@@ -68,6 +68,7 @@ Platí, dokud je Václav nezmění. Při změně uprav i tenhle seznam.
 - Spodní lišta Dnešek | Úkoly | Check-in | Přehledy, Nastavení je podobrazovka z ikonky vpravo nahoře na Dnešku.
 - Pocit 1–10 (`moodScale: 10`, starší 1–5 přepočítá `migrateMood`). Notifikace otevírá `?go=mood`.
 - Denní checklist: kroky, spánek, ranní a večerní suplementy (sociální sítě vyřazené, screen time se nahrává až večer).
+  Počítadlo je vždy „x z 4“, i když hodnota z Whoopu ještě chybí (na Dnešku i ve widgetu).
 - Whoop: data zapisují jen funkce do `tracker/{uid}/whoop/{datum}` (`recovery, hrv, rhr, sleepMin, sleepPerf, sleepEff, sleepStart, sleepEnd, sleepNeedMin,
   deepMin, remMin, lightMin, awakeMin, inBedMin, disturbances, sleepCycles, sleepDebtMin, sleepConsistency, respRate, spo2, skinTemp, strain, steps,
   workouts[]` s `zones` (minuty v zónách 0–5), `kj`, `distanceM`), appka je čte přes `whoopFor(datum)`. Spánek a recovery patří ke dni probuzení, strain a kroky k cyklu
@@ -114,6 +115,10 @@ Platí, dokud je Václav nezmění. Při změně uprav i tenhle seznam.
 - Desetinná čárka i v sériích posilovny („5×102,5“).
 
 **Testování v cloudu**
+- `node tests/smoke.mjs`: proklikne všechny obrazovky (falešný Firebase `tests/firebase-mock.js`, 2 roky umělých dat
+  z `tests/seed.mjs`, změna času, Silvestr, 29. 2.), selže na chybě v konzoli nebo vykreslení přes 1 s. Běží i na GitHubu
+  (`.github/workflows/test.yml`) po každém pushi. Novou obrazovku do testu přidat.
+- Chyby z iPhonu se ukládají do `tracker/{uid}/meta/errors` a ukazuje je Nastavení → Chyby appky.
 - `gstatic.com` je v cloudové session blokovaný, Firebase se tam nenačte. Frontend se testuje přes `file://`
   v lokálním režimu a s mockem Firebase (auth, firestore, functions) podstrčeným místo `app-compat`.
 - Skill `emil-design-eng` je plugin, v repu je jen `.claude/skills/ponytail`.

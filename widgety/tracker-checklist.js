@@ -4,7 +4,7 @@
 
 const API = 'https://europe-west1-kavovy-denik-b303c.cloudfunctions.net/trackerWidget';
 const APP = 'https://venatrojan.github.io/tracker/';
-const C = { bg: new Color('#1D1D1F'), text: Color.white(), muted: new Color('#A1A1A6'), track: new Color('#38383A'), accent: new Color('#2997FF') };
+const C = { bg: new Color('#1D1D1F'), text: Color.white(), muted: new Color('#A1A1A6'), track: new Color('#FFFFFF', 0.18), accent: new Color('#2997FF') };
 
 // ---- společné pro všechny tři widgety ----
 function todayKey() {

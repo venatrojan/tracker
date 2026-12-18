@@ -111,13 +111,25 @@ iOS nedovolí widget webové appce, proto widgety kreslí aplikace Scriptable (z
   vložit celý obsah souboru (na GitHubu tlačítko Raw, označit vše, kopírovat), nahoře přejmenovat (např. Tracker kruhy), Hotovo.
 - [x] Jednou spustit kterýkoliv skript přímo ve Scriptable a vložit token. Uloží se do Klíčenky, ostatní skripty ho sdílí.
 - [x] Na ploše podržet prst → Upravit → Přidat widget → Scriptable → zvolit velikost → na widgetu podržet → Upravit widget → Script:
-  - Tracker kruhy: malý
+  - Tracker kruhy: malý, nebo obdélníkový na zamčenou obrazovku (4 kroužky vedle sebe); jde i kulatý s jednou hodnotou,
+    do Parametru napiš `recovery`, `spanek`, `skore` nebo `strain`
   - Tracker kroky: malý, nebo kulatý na zamčenou obrazovku
   - Tracker checklist: malý nebo střední (střední ukazuje i hodnoty)
 
 Widgety se obnovují zhruba po 15 minutách (kdy přesně, rozhoduje iOS). Klepnutí otevře tracker v Safari.
 Whoop hodnoty budou „–“, dokud nebude napojený Whoop (sekce E).
 - [x] Znovu nasadit funkce kvůli checklistu bez sociálních sítí:
+  ```bash
+  cd tracker && git pull && firebase deploy --only functions:tracker
+  ```
+
+## Po úpravě widgetů (18. 12. 2026)
+
+- [x] Ve Scriptable nahradit obsah skriptů Tracker kruhy a Tracker kroky novou verzí z `widgety/` (zarovnání na střed,
+  tónovaný a průhledný vzhled, kruhy na zamčené obrazovce). Funkce se znovu nasazovat nemusí.
+- [x] Na zamčenou obrazovku přidat obdélníkový widget Scriptable se Script: Tracker kruhy (4 kroužky vedle sebe)
+  a vedle něj kulatý se Script: Tracker kroky.
+- [x] Znovu nasadit funkce kvůli počítadlu checklistu „x z 4“ ve widgetu:
   ```bash
   cd tracker && git pull && firebase deploy --only functions:tracker
   ```

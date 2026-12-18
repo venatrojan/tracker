@@ -295,14 +295,13 @@ export function widgetPayload({ key, day, whoop, settings }) {
     { label: 'Ranní suplementy', value: null, done: d.suppMorning === true },
     { label: 'Večerní suplementy', value: null, done: d.suppEvening === true }
   ];
-  const known = checklist.filter(i => i.done !== null);
   return {
     date: key,
     whoop: w,
     goals: { steps: g.steps, sleepMin: Math.round(g.sleepH * 60) },
     checklist,
-    done: known.filter(i => i.done).length,
-    total: known.length
+    done: checklist.filter(i => i.done).length,
+    total: checklist.length // vždy všechny položky, i když hodnota ještě chybí
   };
 }
 

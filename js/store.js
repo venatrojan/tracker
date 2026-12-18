@@ -84,9 +84,14 @@ function loadLocal() {
 
 function saveLocal() {
   try {
-    localStorage.setItem(LS_KEY, JSON.stringify(store));
+    // Whoop jen za posledních 90 dní: zbytek je ve Firestore (offline cache) a localStorage má jen ~5 MB sdílených s Kávovým deníkem
+    const from = addDays(todayKey(), -90);
+    const whoop = {};
+    Object.keys(store.whoop).forEach(k => { if (k >= from) whoop[k] = store.whoop[k]; });
+    localStorage.setItem(LS_KEY, JSON.stringify({ ...store, whoop }));
   } catch (e) {
     console.error('Uložení lokálních dat selhalo:', e);
+    logError('Uložení lokálních dat selhalo (plné úložiště?): ' + e.message);
   }
 }
 
@@ -106,6 +111,12 @@ function cleanForFirestore(val) {
 
 function rootRef() {
   return sync.user && fbDb ? fbDb.collection('tracker').doc(sync.user.uid) : null;
+}
+
+// Záznam chyb (util.js) se po přihlášení zrcadlí do meta/errors
+function uploadErrors() {
+  const root = rootRef();
+  if (root) root.collection('meta').doc('errors').set({ list: loadErrors(), updatedAt: Date.now() }).catch(() => {});
 }
 
 function setSyncError(err) {
@@ -408,7 +419,9 @@ function applySnapshot(col, snap) {
 
 function onSyncError(err) { setSyncError(err); }
 
-if (fbAuth && fbDb) {
+// Spouští main.js, až jsou načtené všechny skripty (notifyChange je v app.js)
+function startSync() {
+  if (!fbAuth || !fbDb) return;
   fbAuth.onAuthStateChanged(user => {
     sync.unsubs.forEach(f => f());
     sync.unsubs = [];
@@ -425,6 +438,7 @@ if (fbAuth && fbDb) {
     sync.status = 'syncing';
     notifyChange('auth');
     pushDirty();
+    uploadErrors();
     const root = rootRef();
     sync.unsubs.push(root.collection('days').onSnapshot(s => applySnapshot('days', s), onSyncError));
     sync.unsubs.push(root.collection('activities').onSnapshot(s => applySnapshot('activities', s), onSyncError));

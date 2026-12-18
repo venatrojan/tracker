@@ -180,7 +180,7 @@ test('widget: bez Whoopu a bez dne', () => {
   const p = widgetPayload({ key: '2026-12-17' });
   assert.equal(p.whoop, null);
   assert.deepEqual(p.checklist.map(i => i.done), [null, null, false, false]);
-  assert.equal(p.total, 2);
+  assert.equal(p.total, 4);
   // starší model: whoop přímo u dne
   assert.equal(widgetPayload({ key: 'x', day: { whoop: { steps: 5 } } }).whoop.steps, 5);
 });

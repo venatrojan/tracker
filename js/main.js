@@ -9,6 +9,7 @@ loadLocal();
 migrateMood();
 migrateFeeling();
 history.replaceState({ depth: 0 }, '');
+startSync();
 
 // Otevřeno z notifikace: ?go=checkin / ?go=today / ?go=mood (Dnešek a hned výběr pocitu)
 function openFromNotification(go) {
