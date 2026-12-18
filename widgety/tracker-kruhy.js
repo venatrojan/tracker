@@ -1,6 +1,7 @@
-// Tracker – kruhy (Scriptable, malý widget nebo kulatý na zamčenou obrazovku)
+// Tracker – kruhy (Scriptable, malý widget, nebo obdélníkový či kulatý na zamčenou obrazovku)
 // Recovery, délka spánku, výkon spánku a strain z Whoopu ve stylu widgetu Baterie.
-// Na zamčené obrazovce ukáže jeden kruh, který vybereš v Parametru widgetu: recovery, spanek, skore nebo strain.
+// Obdélníkový na zamčené obrazovce ukáže všechny 4 kroužky vedle sebe. Kulatý ukáže jeden kruh,
+// který vybereš v Parametru widgetu: recovery, spanek, skore nebo strain.
 // Návod je v NASTAVENI.md, sekce Widgety na ploše.
 
 const API = 'https://europe-west1-kavovy-denik-b303c.cloudfunctions.net/trackerWidget';
@@ -102,12 +103,14 @@ function addRing(parent, ring, o) {
   const icon = centered(s).addImage(SFSymbol.named(ring.symbol).image);
   icon.imageSize = new Size(o.icon, o.icon);
   icon.tintColor = o.lock ? Color.white() : ring.value === null ? C.muted : ring.color;
-  const t = centered(s).addText(ring.value === null ? '–' : ring.value);
+  if (o.below) s.addSpacer();
+  // u malých kroužků je hodnota pod kroužkem
+  const t = centered(o.below || s).addText(ring.value === null ? '–' : ring.value);
   t.font = Font.semiboldSystemFont(o.font);
   t.textColor = o.lock || ring.value !== null ? C.text : C.muted;
   t.minimumScaleFactor = 0.6;
   t.lineLimit = 1;
-  s.addSpacer();
+  if (!o.below) s.addSpacer();
 }
 
 function ringsOf(data) {
@@ -123,6 +126,7 @@ function ringsOf(data) {
 
 const data = await trackerData();
 const lock = config.widgetFamily === 'accessoryCircular';
+const rect = config.widgetFamily === 'accessoryRectangular';
 const w = new ListWidget();
 w.url = APP;
 w.refreshAfterDate = new Date(Date.now() + 15 * 60e3);
@@ -134,6 +138,24 @@ if (lock) {
   const rings = data.error ? null : ringsOf(data);
   const ring = rings ? rings[key] || rings.recovery : { symbol: 'exclamationmark.triangle', value: null, fraction: 0 };
   addRing(w, ring, { lock: true, size: 60, line: 5, icon: 12, font: 15 });
+} else if (rect) {
+  // zamčená obrazovka, obdélník: 4 malé kroužky vedle sebe, hodnota pod kroužkem
+  w.setPadding(0, 0, 0, 0);
+  if (data.error) errorWidget(w, data.error);
+  else {
+    const r = ringsOf(data);
+    const row = w.addStack();
+    row.layoutHorizontally();
+    [r.recovery, r.spanek, r.skore, r.strain].forEach((ring, i) => {
+      if (i) row.addSpacer();
+      const col = row.addStack();
+      col.layoutVertically();
+      col.size = new Size(38, 0);
+      const holder = centered(col);
+      col.addSpacer(2);
+      addRing(holder, ring, { lock: true, size: 34, line: 4, icon: 12, font: 13, below: col });
+    });
+  }
 } else if (data.error) {
   w.backgroundColor = C.bg;
   errorWidget(w, data.error);
