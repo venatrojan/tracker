@@ -255,6 +255,7 @@ VIEWS.sleep = {
         <div class="check-list">${waiting.map(r => statRow(esc(r.f.label), r.missing.length ? r.missing.map(g => g.label + ' ' + g.n + ' z ' + MIN_NIGHTS).join(', ') : 'zatím bez dat')).join('')}</div>
         <p class="t-muted">Karta se ukáže, až budou aspoň dvě možnosti mít ${MIN_NIGHTS} nocí.</p>
       </section>` : ''}
+      ${multiHtml(nights)}
       ${moodVsWhoopHtml()}
       ${delayedHtml()}
       ${sleepBeforeMatchHtml()}
@@ -275,6 +276,84 @@ function bedtimeAdvice(key) {
   const bed = Math.floor((((wake - need - awake) % 1440) + 1440) % 1440 / 5) * 5;
   const n = Math.round(need);
   return 'Na ' + (n % 60 ? fmtSleep(n) : n / 60 + ' h')  + ' spánku jdi spát do ' + pad(Math.floor(bed / 60)) + ':' + pad(bed % 60) + '.';
+}
+
+// ==================== Všechny faktory najednou ====================
+// Lineární regrese spánku a recovery na ano/ne proměnné: vliv každé je očištěný o ostatní (třeba káva bez vlivu alkoholu).
+// Jen noci s uloženým check-inem a známými hodnotami; proměnná s méně než 5 nocemi „ano“ nebo „ne“ se vynechá.
+const MULTI_MIN_NIGHTS = 60;
+
+function multiVars() {
+  const cons = sleepFactors().find(f => f.id === 'consistency');
+  return [
+    ['Káva po 15:00', (k, d) => { const l = caffeineOf(d).last; return l && l >= '15:00' ? 1 : 0; }],
+    ['Alkohol', (k, d) => sumAlcohol(d.alcohol) > 0 ? 1 : 0],
+    ['Usínání mimo ±30 min', k => { const g = cons.group(k); return g === null ? null : g === 'out' ? 1 : 0; }],
+    ['S přítelkyní', (k, d) => (d.tags || {}).partner === 'pritelkyne' ? 1 : 0],
+    ['Mimo Prahu', (k, d) => (d.tags || {}).place && d.tags.place !== 'praha' ? 1 : 0],
+    ['Trénink po 20:00', k => lateTraining(k) ? 1 : 0],
+    ['Strain 14 a víc', k => { const x = (whoopOf(k) || {}).strain; return x === null || x === undefined ? null : x >= 14 ? 1 : 0; }],
+    ['Telefon v posteli', (k, d) => (d.tags || {}).phoneInBed ? 1 : 0],
+    ['Pozdní jídlo', (k, d) => (d.tags || {}).lateMeal ? 1 : 0],
+    ['Sociální sítě nad limit', (k, d) => d.screenTime && d.screenTime.socialMin > store.settings.goals.socialMin ? 1 : 0]
+  ];
+}
+
+// Inverze matice Gauss-Jordanem; null, když je singulární
+function invert(m) {
+  const n = m.length;
+  const a = m.map((r, i) => [...r, ...r.map((_, j) => (i === j ? 1 : 0))]);
+  for (let c = 0; c < n; c++) {
+    let p = c;
+    for (let r = c + 1; r < n; r++) if (Math.abs(a[r][c]) > Math.abs(a[p][c])) p = r;
+    if (Math.abs(a[p][c]) < 1e-9) return null;
+    [a[c], a[p]] = [a[p], a[c]];
+    const v = a[c][c];
+    for (let j = 0; j < 2 * n; j++) a[c][j] /= v;
+    for (let r = 0; r < n; r++) if (r !== c) { const f = a[r][c]; for (let j = 0; j < 2 * n; j++) a[r][j] -= f * a[c][j]; }
+  }
+  return a.map(r => r.slice(n));
+}
+
+// OLS: koeficienty a t-statistiky (bez konstanty ve výsledku)
+function ols(X, y) {
+  const n = X.length, p = X[0].length;
+  const xtx = Array.from({ length: p }, (_, i) => Array.from({ length: p }, (_, j) => X.reduce((s, r) => s + r[i] * r[j], 0)));
+  const inv = invert(xtx);
+  if (!inv) return null;
+  const xty = Array.from({ length: p }, (_, i) => X.reduce((s, r, k) => s + r[i] * y[k], 0));
+  const b = inv.map(r => r.reduce((s, v, j) => s + v * xty[j], 0));
+  const rss = X.reduce((s, r, k) => s + (y[k] - r.reduce((t, v, j) => t + v * b[j], 0)) ** 2, 0);
+  const sigma2 = rss / Math.max(1, n - p);
+  return b.slice(1).map((v, i) => ({ b: v, t: v / Math.sqrt(sigma2 * inv[i + 1][i + 1] || 1e-12) }));
+}
+
+function multiResult(nights) {
+  let vars = multiVars();
+  let rows = nights.filter(n => n.day.checkinDone && n.rec !== null).map(n => ({ n, x: vars.map(([, f]) => f(n.key, n.day)) }))
+    .filter(r => r.x.every(v => v !== null));
+  const keep = vars.map((_, i) => { const ones = rows.filter(r => r.x[i] === 1).length; return ones >= 5 && rows.length - ones >= 5; });
+  vars = vars.filter((_, i) => keep[i]);
+  rows = rows.map(r => ({ ...r, x: r.x.filter((_, i) => keep[i]) }));
+  if (rows.length < Math.max(MULTI_MIN_NIGHTS, 6 * (vars.length + 1)) || !vars.length) return { ready: false, n: rows.length };
+  const X = rows.map(r => [1, ...r.x]);
+  const sleep = ols(X, rows.map(r => r.n.sleep));
+  const rec = ols(X, rows.map(r => r.n.rec));
+  if (!sleep || !rec) return { ready: false, n: rows.length };
+  return { ready: true, n: rows.length, items: vars.map(([label], i) => ({ label, sleep: sleep[i], rec: rec[i],
+    conf: confidenceWord(Math.max(Math.abs(sleep[i].t), Math.abs(rec[i].t))) }))
+    .sort((a, b) => Math.max(Math.abs(b.sleep.t), Math.abs(b.rec.t)) - Math.max(Math.abs(a.sleep.t), Math.abs(a.rec.t))) };
+}
+
+function multiHtml(nights) {
+  const r = multiResult(nights);
+  if (!r.ready) return `<section class="card stack-12"><h2 class="t-title">Všechny faktory najednou</h2><p class="t-muted">Zatím ${r.n} z ${MULTI_MIN_NIGHTS} nocí s check-inem a Whoopem.</p></section>`;
+  const sign = v => Math.round(Math.abs(v)) === 0 ? '0' : (v > 0 ? '+' : '−') + fmtNum(Math.abs(v));
+  return `<section class="card stack-12">
+    <h2 class="t-title">Všechny faktory najednou</h2>
+    <p class="t-muted">Vliv každého faktoru, když se ostatní berou v úvahu (${r.n} nocí). Spánek v minutách, recovery v bodech.</p>
+    <div class="check-list">${r.items.map(it => statRow(esc(it.label), sign(it.sleep.b) + ' min · ' + sign(it.rec.b) + ' b. · ' + it.conf)).join('')}</div>
+  </section>`;
 }
 
 // ==================== Pokusy na 14 dní ====================

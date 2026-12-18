@@ -229,7 +229,7 @@ Přehledy dostanou vlastní záložku: Dnešek | Úkoly | Check-in | Přehledy. 
 - [x] Na konci check-inu „Na 8 h jdi spát do 23:10“ podle potřeby spánku z Whoopu
 - [x] Spánek a recovery dvě noci před zápasem vs. vlastní hodnocení výkonu
 
-*Později:* regrese se všemi faktory najednou, Rok v kostce (prosinec 2027).
+*Později:* hotové 18. 12. 2026: regrese se všemi faktory najednou (karta ve Spánek a faktory, od 60 nocí, v PR s Whoopem), Rok v kostce (Přehledy → Rok, AI Sonnet), týdenní záloha do Storage.
 
 ## Otevřené otázky
 
