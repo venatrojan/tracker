@@ -120,7 +120,7 @@ function ringsOf(data) {
     recovery: { symbol: 'heart.fill', value: has(x.recovery) ? fmtNum(x.recovery) + ' %' : null, fraction: x.recovery / 100, color: has(x.recovery) ? recoveryColor(x.recovery) : C.accent },
     spanek: { symbol: 'bed.double.fill', value: has(x.sleepMin) ? Math.floor(x.sleepMin / 60) + ':' + String(x.sleepMin % 60).padStart(2, '0') : null, fraction: x.sleepMin / need, color: C.accent },
     skore: { symbol: 'moon.zzz.fill', value: has(x.sleepPerf) ? fmtNum(x.sleepPerf) + ' %' : null, fraction: x.sleepPerf / 100, color: C.accent },
-    strain: { symbol: 'flame.fill', value: has(x.strain) ? fmtNum(x.strain, 1) : null, fraction: x.strain / 21, color: C.accent }
+    strain: { symbol: 'bolt.fill', value: has(x.strain) ? fmtNum(x.strain, 1) : null, fraction: x.strain / 21, color: C.accent }
   };
 }
 
