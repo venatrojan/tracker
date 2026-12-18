@@ -45,6 +45,8 @@ async function scenario(name, { now, data, user, remote }) {
     await tap('.nav-btn[data-root=stats]');
     await timed(v, () => tap(`[data-act=${v}]`));
     if (v === 'openYear') {
+      await timed('openWrapped', () => tap('[data-act=openWrapped]'));
+      await back();
       const day = await page.$('[data-act=heatDay]');
       if (day) { await timed('heatDay', () => day.click()); await back(); }
     }

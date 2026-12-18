@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { socialMinutes, toKgSets, pragueNow, decideNotifications, morningMessage, addDayKey, matchEveMessage, widgetPayload, tokenOk } from './lib.js';
+import { socialMinutes, toKgSets, pragueNow, decideNotifications, morningMessage, addDayKey, matchEveMessage, widgetPayload, tokenOk , backupsToDelete } from './lib.js';
 
 // 17. 12. 2026 je zimní čas: Praha = UTC+1
 const at = hm => Date.parse('2026-12-17T' + hm + ':00+01:00');
@@ -110,4 +110,10 @@ test('widget: token', () => {
   assert.equal(tokenOk(t, t), false);
   assert.equal(tokenOk('', 'Bearer '), false);
   assert.equal(tokenOk('short', 'Bearer short'), false);
+});
+
+test('zálohy: drží se jen nejnovější', () => {
+  const names = ['p/2027-01-03.json', 'p/2027-01-17.json', 'p/2027-01-10.json', 'p/readme.txt'];
+  assert.deepEqual(backupsToDelete(names, 2), ['p/2027-01-03.json']);
+  assert.deepEqual(backupsToDelete(names, 5), []);
 });
