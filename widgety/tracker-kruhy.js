@@ -1,4 +1,4 @@
-// Tracker – kruhy (Scriptable, malý widget, nebo obdélníkový či kulatý na zamčenou obrazovku)
+// Tracker – kruhy, verze 2026-12-18.7 (Scriptable, malý widget, nebo obdélníkový či kulatý na zamčenou obrazovku)
 // Recovery, délka spánku, výkon spánku a strain z Whoopu ve stylu widgetu Baterie.
 // Obdélníkový na zamčené obrazovce ukáže všechny 4 kroužky vedle sebe. Kulatý ukáže jeden kruh,
 // který vybereš v Parametru widgetu: recovery, spanek, skore nebo strain.
@@ -112,7 +112,7 @@ function addRing(parent, ring, o) {
   const t = line.addText(ring.value === null ? '–' : ring.value);
   t.font = Font.semiboldSystemFont(o.font);
   t.textColor = o.lock || ring.value !== null ? C.text : C.muted;
-  t.minimumScaleFactor = 0.6;
+  if (!o.below) t.minimumScaleFactor = 0.6; // pod kroužky se písmo nezmenšuje, aby bylo všude stejné
   t.lineLimit = 1;
   if (o.below) line.addSpacer();
   else s.addSpacer();
