@@ -12,6 +12,8 @@ Kroky, které musí udělat Václav sám (účty, platby, klíče). Hotové krok
 
 ## Zbývá (fáze 2)
 
+- [ ] NFC štítky: secret `NFC_KEY`, nasadit funkce, Zkratky (sekce H).
+
 Kód je v repu (`functions/` = Cloud Functions, frontend volá funkce v regionu `europe-west1`).
 Klíče nikdy neposílej do chatu ani do repa, jen do Firebase secrets.
 
@@ -145,6 +147,43 @@ Whoop hodnoty budou „–“, dokud nebude napojený Whoop (sekce E).
   ```
   Kdyby se ptal na zapnutí Cloud Storage API, potvrď.
 - [ ] V neděli po 3:30 zkontrolovat v appce Nastavení → Export dat, že je tam „poslední záloha“.
+
+## H. NFC štítky (19. 12. 2026)
+
+Štítky NFC (NTAG213/215, stačí prázdné) ťuknutím iPhonu potichu zapisují do trackeru. Potřebuješ 3 štítky: suplementy,
+postel Praha, postel Liberec.
+
+- [ ] Vymyslet klíč (dlouhý náhodný text, aspoň 20 znaků, např. `openssl rand -hex 24`) a uložit ho jako secret:
+  ```bash
+  firebase functions:secrets:set NFC_KEY
+  ```
+- [ ] Nasadit funkce (přibude `nfc`):
+  ```bash
+  cd tracker && git pull && firebase deploy --only functions:tracker
+  ```
+- [ ] Vyzkoušet z počítače (místo `KLIC` tvůj klíč). Má vrátit „Ranní suplementy odškrtnuty“ nebo „Večerní…“ a v appce se odškrtne:
+  ```bash
+  curl -H "Authorization: Bearer KLIC" "https://europe-west1-kavovy-denik-b303c.cloudfunctions.net/nfc?typ=supp"
+  curl -i "https://europe-west1-kavovy-denik-b303c.cloudfunctions.net/nfc?typ=supp&klic=spatny"   # má vrátit 401
+  ```
+  Kdyby adresa nefungovala, správnou ukáže výpis po nasazení nebo Firebase konzole → Functions → `nfc`.
+- [ ] Zkratka pro každý štítek (Zkratky → Zkratky → + vpravo nahoře), pojmenuj ji např. „NFC suplementy“:
+  1. Přidat akci **Získat obsah URL**. Do URL vlož
+     `https://europe-west1-kavovy-denik-b303c.cloudfunctions.net/nfc?typ=supp`
+     (pro postel `typ=postel_praha` nebo `typ=postel_liberec`).
+  2. V akci rozbal **Zobrazit víc**: Metoda **GET**, Hlavičky → Přidat novou hlavičku: klíč `Authorization`,
+     hodnota `Bearer ` a za mezeru tvůj klíč.
+  3. Přidat akci **Zobrazit oznámení**, do textu vložit proměnnou **Obsah URL**.
+  4. Hotovo. Stejně udělej „NFC postel Praha“ a „NFC postel Liberec“.
+- [ ] Automatizace pro každý štítek (Zkratky → Automatizace → + → **NFC**):
+  1. Vedle Štítek NFC ťukni na **Skenovat** a přilož iPhone ke štítku, pojmenuj ho (Suplementy, Postel Praha, Postel Liberec).
+  2. Zvol **Spustit hned** a vypni **Upozornit při spuštění**.
+  3. Další → vyber zkratku (NFC suplementy…).
+- [ ] Ťuknout na každý štítek: přijde oznámení („Ranní suplementy odškrtnuty“, „Spíš v Liberci“) a v appce se to propíše.
+  Postel po 20:00 bez uloženého check-inu pošle i notifikaci Check-in, která otevře check-in.
+  Když přijde chyba typu „Nepovedlo se…“, zkus to znovu (offline se nic neukládá).
+
+Hranici ranních a večerních suplementů a od kdy postel posílá check-in změníš v appce: Nastavení → NFC štítky.
 
 ## E. Whoop (až bude náramek)
 

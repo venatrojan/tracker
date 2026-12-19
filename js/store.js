@@ -33,7 +33,8 @@ const DEFAULT_SETTINGS = {
   goals: { steps: 10000, socialMin: 120, sleepH: 8, gymWeek: 3, activityMin: 20 },
   customTags: [], // [{ id, name }]
   team: '',       // vlastní tým, podle něj AI v rozpisu pozná soupeře a doma/venku
-  notify: { morning: '09:00', evening: '22:00' }
+  notify: { morning: '09:00', evening: '22:00' },
+  nfc: { suppSplit: '15:00', bedFrom: '20:00' } // NFC štítky: hranice ranní/večerní suplementy, od kdy postel posílá check-in
 };
 
 // Štítky, které se přenášejí z předchozího dne, a jejich výchozí hodnoty
@@ -57,6 +58,7 @@ function mergeSettings(s) {
   if (s && typeof s === 'object') {
     out.goals = { ...out.goals, ...(s.goals || {}) };
     out.notify = { ...out.notify, ...(s.notify || {}) };
+    out.nfc = { ...out.nfc, ...(s.nfc || {}) };
     if (typeof s.team === 'string') out.team = s.team;
     if (Array.isArray(s.customTags)) out.customTags = s.customTags.filter(t => t && t.id && t.name);
   }

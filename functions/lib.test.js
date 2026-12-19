@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { socialMinutes, toKgSets, pragueNow, decideNotifications, morningMessage, addDayKey, matchEveMessage, widgetPayload, tokenOk , backupsToDelete } from './lib.js';
+import { socialMinutes, toKgSets, pragueNow, decideNotifications, morningMessage, addDayKey, matchEveMessage, widgetPayload, tokenOk , backupsToDelete, nfcAction, nfcKeyOk } from './lib.js';
 
 // 17. 12. 2026 je zimní čas: Praha = UTC+1
 const at = hm => Date.parse('2026-12-17T' + hm + ':00+01:00');
@@ -116,4 +116,47 @@ test('zálohy: drží se jen nejnovější', () => {
   const names = ['p/2027-01-03.json', 'p/2027-01-17.json', 'p/2027-01-10.json', 'p/readme.txt'];
   assert.deepEqual(backupsToDelete(names, 2), ['p/2027-01-03.json']);
   assert.deepEqual(backupsToDelete(names, 5), []);
+});
+
+test('NFC suplementy: ranní do 15:00, pak večerní, noc po půlnoci patří k večeru', () => {
+  assert.deepEqual(nfcAction({ typ: 'supp', now: at('07:30') }).patch, { suppMorning: true });
+  assert.equal(nfcAction({ typ: 'supp', now: at('14:59') }).text, 'Ranní suplementy odškrtnuty');
+  assert.deepEqual(nfcAction({ typ: 'supp', now: at('15:00') }).patch, { suppEvening: true });
+  const night = nfcAction({ typ: 'supp', now: Date.parse('2026-12-18T01:30:00+01:00') });
+  assert.equal(night.key, '2026-12-17');
+  assert.deepEqual(night.patch, { suppEvening: true });
+  assert.deepEqual(nfcAction({ typ: 'supp', now: Date.parse('2026-12-18T04:00:00+01:00') }), { status: 200, key: '2026-12-18', text: 'Ranní suplementy odškrtnuty', patch: { suppMorning: true }, push: null });
+  // vlastní hranice z Nastavení
+  assert.deepEqual(nfcAction({ typ: 'supp', now: at('15:30'), settings: { nfc: { suppSplit: '16:00' } } }).patch, { suppMorning: true });
+});
+
+test('NFC suplementy: už odškrtnuté nic nemění', () => {
+  const r = nfcAction({ typ: 'supp', now: at('08:00'), day: { suppMorning: true } });
+  assert.equal(r.text, 'Už máš odškrtnuto');
+  assert.equal(r.patch, null);
+  assert.deepEqual(nfcAction({ typ: 'supp', now: at('21:00'), day: { suppMorning: true } }).patch, { suppEvening: true });
+});
+
+test('NFC postel: místo, notifikace na check-in od 20:00 a před 4:00', () => {
+  const day = nfcAction({ typ: 'postel_liberec', now: at('19:59') });
+  assert.deepEqual(day.patch, { tags: { place: 'liberec' } });
+  assert.equal(day.text, 'Spíš v Liberci');
+  assert.equal(day.push, null);
+  const eve = nfcAction({ typ: 'postel_praha', now: at('20:00') });
+  assert.equal(eve.text, 'Spíš v Praze');
+  assert.equal(eve.push.url, './?go=checkin');
+  const night = nfcAction({ typ: 'postel_praha', now: Date.parse('2026-12-18T02:00:00+01:00') });
+  assert.equal(night.key, '2026-12-17');
+  assert.ok(night.push);
+  assert.equal(nfcAction({ typ: 'postel_praha', now: at('23:00'), day: { checkinDone: true } }).push, null);
+  assert.equal(nfcAction({ typ: 'postel_praha', now: at('21:00'), settings: { nfc: { bedFrom: '21:30' } } }).push, null);
+});
+
+test('NFC: neznámý typ a klíč', () => {
+  assert.equal(nfcAction({ typ: 'kava', now: at('10:00') }).status, 400);
+  const key = 'k'.repeat(32);
+  assert.equal(nfcKeyOk(key, 'Bearer ' + key, ''), true);
+  assert.equal(nfcKeyOk(key, undefined, key), true);
+  assert.equal(nfcKeyOk(key, undefined, 'spatny'), false);
+  assert.equal(nfcKeyOk(key, undefined, ''), false);
 });

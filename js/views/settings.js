@@ -95,6 +95,12 @@ VIEWS.settings = {
           ${fieldHtml('notify_evening', 'Večer', `<input id="notify_evening" class="input" type="time" data-notify="evening" value="${esc(store.settings.notify.evening)}">`)}
         </div>`)}
 
+      ${sectionHtml('nfc', 'NFC štítky', () => `<p class="t-muted">Suplementy do hranice odškrtnou ranní, potom večerní. Postel od zvoleného času pošle notifikaci na check-in.</p>
+        <div class="grid-2">
+          ${fieldHtml('nfc_suppSplit', 'Ranní do', `<input id="nfc_suppSplit" class="input" type="time" data-nfc="suppSplit" value="${esc(store.settings.nfc.suppSplit)}">`)}
+          ${fieldHtml('nfc_bedFrom', 'Check-in od', `<input id="nfc_bedFrom" class="input" type="time" data-nfc="bedFrom" value="${esc(store.settings.nfc.bedFrom)}">`)}
+        </div>`)}
+
       ${sectionHtml('tags', 'Vlastní štítky', () => `<p class="t-muted">Ano/ne štítky k check-inu, každý den se nulují.</p>
         ${store.settings.customTags.length ? `<div class="stack-8">${store.settings.customTags.map(t => `
           <div class="row-between list-row-static">
@@ -135,6 +141,14 @@ VIEWS.settings = {
       el.addEventListener('change', () => {
         if (!/^\d{2}:\d{2}$/.test(el.value)) return;
         updateSettings(s => { s.notify[el.dataset.notify] = el.value; });
+        toast('Uloženo');
+      });
+    });
+
+    viewRoot.querySelectorAll('[data-nfc]').forEach(el => {
+      el.addEventListener('change', () => {
+        if (!/^\d{2}:\d{2}$/.test(el.value)) return;
+        updateSettings(s => { s.nfc[el.dataset.nfc] = el.value; });
         toast('Uloženo');
       });
     });

@@ -157,6 +157,23 @@ Přehledy odpovídají na konkrétní otázky. Grafy jen pro efekt se nedělají
 
 Korelace se zobrazují až od rozumného počtu pozorování (návrh: aspoň 10 nocí s štítkem i bez něj).
 
+## NFC štítky
+
+Štítky NFC u suplementů a u postele (Praha, Liberec). Ťuknutí iPhonem spustí automatizaci ve Zkratkách („Spustit hned“), ta
+potichu zavolá Cloud Function `nfc` a ukáže krátké oznámení. Zkratka neotevírá URL (otevřela by Safari, ne appku z plochy).
+Když je potřeba něco vyplnit, funkce pošle web push, který otevře appku.
+
+- Ověření tajným klíčem `NFC_KEY` (hlavička `Authorization: Bearer …` nebo parametr `klic`), špatný klíč = 401.
+- Parametr `typ`: `supp`, `postel_praha`, `postel_liberec`; neznámý typ = 400. Den podle 4:00, čas Europe/Prague.
+- `supp`: od 4:00 do hranice (výchozí 15:00) odškrtne ranní suplementy, potom (i po půlnoci) večerní. Už odškrtnuté nic nemění („Už máš odškrtnuto“).
+- `postel_*`: nastaví štítek místa na dnešek (dál se přenáší jako dřív). Od nastaveného času (výchozí 20:00) do 4:00 a bez uloženého
+  check-inu pošle notifikaci „Check-in“, která otevře `?go=checkin` s už nastaveným místem. „S kým spím“ zůstává v check-inu.
+- Čas usínání se ze štítku neukládá, bere se z Whoopu.
+- Odpověď je krátký český text pro oznámení Zkratky („Ranní suplementy odškrtnuty“, „Spíš v Liberci“). Při chybě ne-200
+  a Zkratka ukáže „Nepovedlo se, zkus znovu“. Offline fronta není.
+- Zápis do `days/{datum}` zvedá `updatedAt`, takže otevřená appka změnu převezme a nepřepíše. Každé ťuknutí se uloží i do `nfc/{id}`.
+- Obě hranice jdou změnit v Nastavení → NFC štítky.
+
 ## Datový model
 
 Firestore, jeden uživatel. Klíčem denního záznamu je datum `YYYY-MM-DD`.
@@ -169,12 +186,13 @@ Firestore, jeden uživatel. Klíčem denního záznamu je datum `YYYY-MM-DD`.
 | `whoop/{datum}` | stažená data: recovery, HRV, klidový tep, spánek, strain, kroky (kopie kvůli rychlým statistikám) |
 | `weeks/{pondělí RRRR-MM-DD}` | posilovna (počet), 1–3 vlastní cíle se stavem splněno / částečně / ne, AI shrnutí |
 | `matches/{id}` | rozpis zápasů: datum, čas, soupeř, soutěž, doma/venku; odkaz na aktivitu po odehrání |
+| `nfc/{id}` | surový záznam ťuknutí na NFC štítek: typ, čas (`ts`), výsledek (text odpovědi), den |
 | `experiments/{id}` | pokus: název, faktor, začátek, konec |
 | `settings` | cíle a limity, seznam štítků, čas notifikací |
 
 Export všech dat do CSV z nastavení, aby šla analyzovat i v R nebo Pythonu.
 
-Nastavení se otevírá ikonkou vpravo nahoře na Dnešku, sekce jsou rozbalovací: Cíle a limity, Notifikace, Vlastní štítky, Účet. V Účtu jde smazat dny, aktivity a úkoly do zvoleného dne včetně (předvyplněno 31. 12. 2026), nastavení a Kávový deník zůstanou.
+Nastavení se otevírá ikonkou vpravo nahoře na Dnešku, sekce jsou rozbalovací: Cíle a limity, Notifikace, NFC štítky, Vlastní štítky, Účet. V Účtu jde smazat dny, aktivity a úkoly do zvoleného dne včetně (předvyplněno 31. 12. 2026), nastavení a Kávový deník zůstanou.
 
 ## Plán stavby a priority do 1. 1.
 
@@ -198,6 +216,8 @@ K 1. 1. musí běžet všechno, co sbírá data. Přehledy mohou přijít v ledn
 - [x] AI čtení screenshotů (screen time, TrainHeroic) s potvrzením
 - [x] Notifikace ráno a večer
 - [ ] Ověření: 2–3 dny reálného používání na telefonu před 1. 1.
+- [x] NFC štítky: funkce `nfc` (suplementy, postel Praha / Liberec s notifikací na check-in), hranice v Nastavení, testy (19. 12. 2026)
+- [ ] NFC štítky: nasadit, nastavit Zkratky a vyzkoušet na iPhonu (NASTAVENI.md sekce H)
 
 **Fáze 3 – přehledy (leden a dál)**
 
