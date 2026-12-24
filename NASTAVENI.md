@@ -12,7 +12,7 @@ Kroky, které musí udělat Václav sám (účty, platby, klíče). Hotové krok
 
 ## Zbývá (fáze 2)
 
-- [ ] NFC štítky: secret `NFC_KEY`, nasadit funkce, Zkratky (sekce H).
+- [ ] NFC štítky: secret `NFC_KEY` a nasazení hotové, postel Liberec ověřená na iPhonu (24. 12. 2026); zbývá suplementy a postel Praha (sekce H).
 
 Kód je v repu (`functions/` = Cloud Functions, frontend volá funkce v regionu `europe-west1`).
 Klíče nikdy neposílej do chatu ani do repa, jen do Firebase secrets.
@@ -153,11 +153,11 @@ Whoop hodnoty budou „–“, dokud nebude napojený Whoop (sekce E).
 Štítky NFC (NTAG213/215, stačí prázdné) ťuknutím iPhonu potichu zapisují do trackeru. Potřebuješ 3 štítky: suplementy,
 postel Praha, postel Liberec.
 
-- [ ] Vymyslet klíč (dlouhý náhodný text, aspoň 20 znaků, např. `openssl rand -hex 24`) a uložit ho jako secret:
+- [x] Vymyslet klíč (dlouhý náhodný text, aspoň 20 znaků, např. `openssl rand -hex 24`) a uložit ho jako secret:
   ```bash
   firebase functions:secrets:set NFC_KEY
   ```
-- [ ] Nasadit funkce (přibude `nfc`):
+- [x] Nasadit funkce (přibude `nfc`):
   ```bash
   cd tracker && git pull && firebase deploy --only functions:tracker
   ```
