@@ -161,7 +161,7 @@ postel Praha, postel Liberec.
   ```bash
   cd tracker && git pull && firebase deploy --only functions:tracker
   ```
-- [ ] Vyzkoušet z počítače (místo `KLIC` tvůj klíč). Má vrátit „Ranní suplementy odškrtnuty“ nebo „Večerní…“ a v appce se odškrtne:
+- [x] Vyzkoušet z počítače (místo `KLIC` tvůj klíč). Má vrátit „Ranní suplementy odškrtnuty“ nebo „Večerní…“ a v appce se odškrtne:
   ```bash
   curl -H "Authorization: Bearer KLIC" "https://europe-west1-kavovy-denik-b303c.cloudfunctions.net/nfc?typ=supp"
   curl -i "https://europe-west1-kavovy-denik-b303c.cloudfunctions.net/nfc?typ=supp&klic=spatny"   # má vrátit 401
