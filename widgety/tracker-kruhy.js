@@ -1,4 +1,4 @@
-// Tracker – kruhy, verze 2026-12-18.8 (Scriptable, malý widget, nebo obdélníkový či kulatý na zamčenou obrazovku)
+// Tracker – kruhy, verze 2026-12-18.11 (Scriptable, malý widget, nebo obdélníkový či kulatý na zamčenou obrazovku)
 // Recovery, délka spánku, výkon spánku a strain z Whoopu ve stylu widgetu Baterie.
 // Obdélníkový na zamčené obrazovce ukáže všechny 4 kroužky vedle sebe. Kulatý ukáže jeden kruh,
 // který vybereš v Parametru widgetu: recovery, spanek, skore nebo strain.
@@ -180,16 +180,33 @@ if (lock) {
   w.backgroundColor = C.bg;
   const r = ringsOf(data);
   const order = [r.recovery, r.spanek, r.skore, r.strain];
-  w.setPadding(12, 12, 12, 12);
+  w.setPadding(10, 12, 10, 12);
   for (let i = 0; i < 4; i += 2) {
-    if (i) w.addSpacer(10);
+    if (i) w.addSpacer(6);
     const row = w.addStack();
     row.layoutHorizontally();
     row.addSpacer();
-    addRing(row, order[i], { size: 62, line: 6, icon: 12, font: 15 });
+    addRing(row, order[i], { size: 56, line: 6, icon: 12, font: 15 });
     row.addSpacer(10);
-    addRing(row, order[i + 1], { size: 62, line: 6, icon: 12, font: 15 });
+    addRing(row, order[i + 1], { size: 56, line: 6, icon: 12, font: 15 });
     row.addSpacer();
+  }
+  // forma a trendy HRV a klidového tepu (počítají funkce)
+  const x = data.whoop || {};
+  const FORM = { fresh: 'Čerstvý', ok: 'Forma OK', high: 'Přetažený' };
+  const ARROW = { up: '↑', down: '↓', flat: '→' };
+  const parts = [];
+  if (x.form) parts.push(FORM[x.form]);
+  if (x.hrvTrend) parts.push('HRV ' + ARROW[x.hrvTrend]);
+  if (x.rhrTrend) parts.push('tep ' + ARROW[x.rhrTrend]);
+  if (parts.length) {
+    w.addSpacer(4);
+    const t = w.addText(parts.join(' · '));
+    t.font = Font.systemFont(11);
+    t.textColor = C.muted;
+    t.centerAlignText();
+    t.lineLimit = 1;
+    t.minimumScaleFactor = 0.7;
   }
 }
 
