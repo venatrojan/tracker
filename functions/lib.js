@@ -319,3 +319,34 @@ export const BACKUP_KEEP = 26; // půl roku nedělí
 export function backupsToDelete(names, keep) {
   return names.filter(n => /\d{4}-\d{2}-\d{2}\.json$/.test(n)).sort().reverse().slice(keep);
 }
+
+// ==================== NFC štítky (Zkratky na iPhonu) ====================
+export const NFC_DEFAULTS = { suppSplit: '15:00', bedFrom: '20:00' };
+const NFC_PLACES = { postel_praha: ['praha', 'Spíš v Praze'], postel_liberec: ['liberec', 'Spíš v Liberci'] };
+
+// Klíč z hlavičky „Authorization: Bearer …“ nebo z parametru ?klic=
+export function nfcKeyOk(expected, header, param) {
+  return tokenOk(expected, header || (param ? 'Bearer ' + param : ''));
+}
+
+// Co udělá ťuknutí na štítek. day = dnešní záznam (nebo null), settings = tracker/{uid}.settings.
+// Vrací { status, text, patch: pole pro days/{key} (bez updatedAt) nebo null, push: zpráva nebo null }.
+export function nfcAction({ typ, now, settings, day }) {
+  const { key, hhmm } = pragueNow(new Date(now));
+  const cfg = { ...NFC_DEFAULTS, ...((settings && settings.nfc) || {}) };
+  const d = day || {};
+  if (typ === 'supp') {
+    // 4:00 až hranice = ráno; zbytek dne včetně noci po půlnoci = večer
+    const morning = hhmm >= '04:00' && hhmm < cfg.suppSplit;
+    const field = morning ? 'suppMorning' : 'suppEvening';
+    if (d[field] === true) return { status: 200, key, text: 'Už máš odškrtnuto', patch: null, push: null };
+    return { status: 200, key, text: (morning ? 'Ranní' : 'Večerní') + ' suplementy odškrtnuty', patch: { [field]: true }, push: null };
+  }
+  const place = NFC_PLACES[typ];
+  if (!place) return { status: 400, key, text: 'Neznámý štítek', patch: null, push: null };
+  const late = hhmm >= cfg.bedFrom || hhmm < '04:00';
+  const push = late && !d.checkinDone
+    ? { title: 'Check-in', body: place[1] + '. Zabere minutu.', url: './?go=checkin', tag: 'evening' }
+    : null;
+  return { status: 200, key, text: place[1], patch: { tags: { place: place[0] } }, push };
+}

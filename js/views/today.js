@@ -190,7 +190,7 @@ VIEWS.mood = {
   render() {
     return `<div class="stack-20">
       <p class="t-muted">Ťukni dřív, než se podíváš do Whoopu.</p>
-      <div class="scale scale-big">${Array.from({ length: 10 }, (_, i) => `<button type="button" class="scale-btn" data-act="moodPick" data-v="${i + 1}">${i + 1}</button>`).join('')}</div>
+      <div class="scale scale-10 scale-big">${Array.from({ length: 10 }, (_, i) => `<button type="button" class="scale-btn" data-act="moodPick" data-v="${i + 1}">${i + 1}</button>`).join('')}</div>
       <div class="row-between t-muted"><span>mizerně</span><span>výborně</span></div>
     </div>`;
   }

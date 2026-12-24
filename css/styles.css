@@ -161,9 +161,9 @@ button { background: none; border: 0; cursor: pointer; touch-action: manipulatio
   font-variant-numeric: tabular-nums; font-weight: 600; color: var(--text);
   transition: transform 160ms var(--ease-out);
 }
-.scale-10 .scale-btn { min-height: 48px; }
-.scale-big { row-gap: 12px; }
-.scale-big .scale-btn { min-height: 64px; font-size: var(--fs-title); }
+.scale-10 { grid-template-columns: repeat(10, 1fr); gap: 4px; }
+.scale-10 .scale-btn { min-height: 48px; min-width: 0; padding: 0; border-radius: var(--r-sm); }
+.scale-big .scale-btn { padding: 0; border-radius: var(--r-sm); min-height: 64px; font-size: var(--fs-title); }
 .scale-btn.selected { background-color: var(--accent-fill); border-color: var(--accent-fill); color: var(--on-accent); }
 .scale-btn:active { transform: scale(0.97); }
 

@@ -106,6 +106,11 @@ Platí, dokud je Václav nezmění. Při změně uprav i tenhle seznam.
   drží 26 posledních, stav v `meta/backup` (ukazuje Nastavení → Export dat).
 - `yearSummary`: Rok v kostce (Přehledy → Rok → Rok v kostce), model `claude-sonnet-5-5`, čísla počítá `yearNumbers(rok)` ve frontendu,
   výsledek v `meta/year_RRRR`, počítá se do denního limitu AI.
+- `nfc` (HTTP GET/POST, klíč = secret `NFC_KEY` v `Authorization: Bearer` nebo `?klic=`): NFC štítky přes Zkratky na iPhonu.
+  `typ` = `supp` (do `settings.nfc.suppSplit`, výchozí 15:00, ranní, jinak večerní), `postel_praha` / `postel_liberec` (štítek místa;
+  od `settings.nfc.bedFrom`, výchozí 20:00, do 4:00 bez check-inu web push na `?go=checkin`). Zapisuje dnešek přes Admin SDK s merge
+  a novým `updatedAt`, každé ťuknutí i do `tracker/{uid}/nfc/{id}` { typ, ts, vysledek, den }. Vrací krátký český text pro oznámení Zkratky.
+  Čas usínání se ze štítku neukládá (bere se z Whoopu).
 - Testy logiky: `cd functions && npm test`.
 
 **Design a pohyb**

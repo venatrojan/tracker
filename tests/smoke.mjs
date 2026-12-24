@@ -61,7 +61,7 @@ async function scenario(name, { now, data, user, remote }) {
   }
   await tap('.nav-btn[data-root=today]');
   await timed('settings', () => tap('#settingsBtn'));
-  for (const k of ['goals', 'notify', 'tags', 'export', 'errors', 'account']) await timed('sec ' + k, () => tap(`[data-k=${k}]`));
+  for (const k of ['goals', 'notify', 'nfc', 'tags', 'export', 'errors', 'account']) await timed('sec ' + k, () => tap(`[data-k=${k}]`));
   await back();
   await tap('.nav-btn[data-root=checkin]');
   await timed('calendar', () => tap('.nav-btn[data-root=checkin]'));
@@ -73,7 +73,46 @@ async function scenario(name, { now, data, user, remote }) {
   if (errors.length) failures.push(name);
 }
 
+// Zápis z Cloud Function nfc (Admin SDK, merge, vyšší updatedAt) se propíše do otevřené appky a appka ho nepřepíše
+async function nfcSync() {
+  const browser = await chromium.launch();
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.addInitScript(() => { window.__MOCK_USER = { uid: 'test' }; });
+  await page.route(/gstatic\.com/, r => r.request().url().includes('firebase-app-compat')
+    ? r.fulfill({ contentType: 'text/javascript', body: mock }) : r.fulfill({ contentType: 'text/javascript', body: '' }));
+  await page.goto('file://' + root + 'index.html');
+  await page.waitForSelector('#viewRoot > *');
+  // appka má dnešek uložený (pocit), pak přijde ťuknutí na štítek
+  await page.evaluate(() => updateDay(todayKey(), { mood: 7, moodScale: 10 }));
+  await page.waitForTimeout(50);
+  await page.evaluate(() => {
+    const k = todayKey();
+    const path = 'tracker/test/days/' + k;
+    const cur = window.__MOCK_DB[path] || {};
+    firebase.firestore().collection('tracker').doc('test').collection('days').doc(k)
+      .set({ ...cur, suppMorning: true, tags: { ...(cur.tags || {}), place: 'liberec' }, date: k, updatedAt: Date.now() + 1 });
+  });
+  await page.waitForTimeout(50);
+  const shown = await page.getAttribute('[data-act=toggle][data-k=suppMorning]', 'aria-checked');
+  // další změna v appce (večerní suplementy) nesmí přepsat zápis z funkce
+  await page.click('[data-act=toggle][data-k=suppEvening]');
+  await page.waitForTimeout(50);
+  const db = await page.evaluate(() => window.__MOCK_DB['tracker/test/days/' + todayKey()]);
+  const tags = await page.evaluate(() => effectiveTags(todayKey()));
+  if (shown !== 'true') errors.push('NFC: ranní suplementy se v appce neukázaly');
+  if (!(db.suppMorning && db.suppEvening && db.mood === 7 && db.tags.place === 'liberec')) errors.push('NFC: zápis z funkce se přepsal ' + JSON.stringify(db));
+  if (tags.place !== 'liberec') errors.push('NFC: místo se neprojevilo ve štítcích');
+  await browser.close();
+  console.log(`${errors.length ? 'CHYBA' : 'OK   '} zápis z NFC funkce v otevřené appce`);
+  errors.forEach(e => console.log('      ' + e));
+  if (errors.length) failures.push('nfc');
+}
+
 const big = seed();
+await nfcSync();
 await scenario('prázdná appka, bez přihlášení', {});
 await scenario('přihlášený, prázdná data', { user: { uid: 'test' } });
 await scenario('2 roky dat, dnes, Whoop', { data: big, user: { uid: 'test' }, remote: seedWhoop(big) });

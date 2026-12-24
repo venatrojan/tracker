@@ -13,7 +13,7 @@ import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { z } from 'zod';
 import * as webpush from 'web-push';
 import { randomBytes } from 'node:crypto';
-import { socialMinutes, toKgSets, pragueNow, decideNotifications, whoopDays, whoopSignatureOk, wakeNotification, bedtimeHint, whoopTrends, addDayKey, widgetPayload, tokenOk, backupsToDelete, BACKUP_KEEP } from './lib.js';
+import { socialMinutes, toKgSets, pragueNow, decideNotifications, whoopDays, whoopSignatureOk, wakeNotification, bedtimeHint, whoopTrends, addDayKey, widgetPayload, tokenOk, backupsToDelete, BACKUP_KEEP, nfcKeyOk, nfcAction } from './lib.js';
 
 initializeApp();
 const db = getFirestore();
@@ -25,6 +25,7 @@ const VAPID_PRIVATE_KEY = defineSecret('VAPID_PRIVATE_KEY');
 const WHOOP_CLIENT_ID = defineSecret('WHOOP_CLIENT_ID');
 const WHOOP_CLIENT_SECRET = defineSecret('WHOOP_CLIENT_SECRET');
 const WIDGET_TOKEN = defineSecret('WIDGET_TOKEN');
+const NFC_KEY = defineSecret('NFC_KEY');
 const OWNER_UID = defineString('OWNER_UID', { description: 'UID tvého účtu (Firebase konzole → Authentication → Users)' });
 const VAPID_PUBLIC_KEY = defineString('VAPID_PUBLIC_KEY', { description: 'Veřejný VAPID klíč (npx web-push generate-vapid-keys)' });
 
@@ -579,4 +580,46 @@ export const weeklyBackup = onSchedule({ schedule: '30 3 * * 0', timeZone: 'Euro
   await Promise.all(backupsToDelete(files.map(f => f.name), BACKUP_KEEP).map(n => bucket.file(n).delete()));
   await root.collection('meta').doc('backup').set({ at: Date.now(), bytes: body.length, docs, kept: Math.min(files.length, BACKUP_KEEP) });
   logger.info('Záloha hotová', { bytes: body.length, docs });
+});
+
+// ==================== NFC štítky ====================
+// Zkratka na iPhonu (automatizace NFC) volá GET/POST ?typ=supp|postel_praha|postel_liberec s klíčem NFC_KEY
+// (hlavička Authorization: Bearer <klíč>, nebo ?klic=). Zapisuje do dnešního days/{den} se zvýšeným updatedAt,
+// takže otevřená appka změnu převezme. Odpověď je krátký text pro oznámení Zkratky. Každé ťuknutí jde i do nfc/{id}.
+export const nfc = onRequest({ secrets: [NFC_KEY, VAPID_PRIVATE_KEY] }, async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.type('text/plain; charset=utf-8');
+  if (req.method !== 'GET' && req.method !== 'POST') return res.status(405).send('');
+  const q = { ...(req.body && typeof req.body === 'object' ? req.body : {}), ...req.query };
+  if (!nfcKeyOk(NFC_KEY.value(), req.get('Authorization'), typeof q.klic === 'string' ? q.klic : '')) return res.status(401).send('Špatný klíč');
+  const typ = String(q.typ || '').slice(0, 40);
+  const uid = OWNER_UID.value();
+  const root = rootRef(uid);
+  const now = Date.now();
+  try {
+    const rootSnap = await root.get();
+    const settings = rootSnap.exists ? rootSnap.data().settings : null;
+    const r = await db.runTransaction(async tx => {
+      const key = pragueNow(new Date(now)).key;
+      const dayRef = root.collection('days').doc(key);
+      const daySnap = await tx.get(dayRef);
+      const out = nfcAction({ typ, now, settings, day: daySnap.exists ? daySnap.data() : null });
+      if (out.patch) tx.set(dayRef, { ...out.patch, date: out.key, updatedAt: Date.now() }, { merge: true });
+      tx.set(root.collection('nfc').doc(), { typ, ts: now, vysledek: out.text, den: out.key });
+      return out;
+    });
+    if (r.push) {
+      try {
+        setupVapid();
+        const sent = await sendToAll(uid, r.push);
+        logger.info('NFC notifikace', { typ, sent });
+      } catch (err) {
+        logger.error('NFC notifikace selhala', { message: err.message });
+      }
+    }
+    res.status(r.status).send(r.text);
+  } catch (err) {
+    logger.error('NFC zápis selhal', { typ, message: err.message });
+    res.status(500).send('Nepovedlo se');
+  }
 });
