@@ -11,7 +11,7 @@ const ACTIVITY_TYPES = {
   other: 'Jiné'
 };
 // Běžné aktivity na jedno ťuknutí, ukládají se jako „jiné“ s tímhle názvem
-const QUICK_ACTIVITIES = ['Běh', 'Chůze', 'Kolo', 'Plavání', 'Turistika', 'Jóga'];
+const QUICK_ACTIVITIES = ['Běh', 'Chůze', 'Kolo', 'Plavání', 'Tenis', 'Jóga'];
 
 const ALCOHOL_TYPES = [['beer', 'Pivo'], ['wine', 'Víno'], ['spirits', 'Panák'], ['other', 'Jiné']];
 const PLACES = [['praha', 'Praha'], ['liberec', 'Liberec'], ['travel', 'Na cestách']];
@@ -58,7 +58,7 @@ function whoopPending(key) {
 }
 
 // Názvy sportů z Whoopu (sport_name), ostatní zůstanou bez názvu
-const WHOOP_SPORTS = { walking: 'Chůze', running: 'Běh', cycling: 'Kolo', soccer: 'Fotbal', 'weightlifting': 'Posilovna', 'functional-fitness': 'Funkční trénink', yoga: 'Jóga', swimming: 'Plavání', hiking: 'Turistika', activity: 'Aktivita' };
+const WHOOP_SPORTS = { walking: 'Chůze', running: 'Běh', cycling: 'Kolo', soccer: 'Fotbal', 'weightlifting': 'Posilovna', 'functional-fitness': 'Funkční trénink', yoga: 'Jóga', swimming: 'Plavání', hiking: 'Turistika', tennis: 'Tenis', activity: 'Aktivita' };
 
 function activityLabel(a) {
   if (a.type === 'other' && (a.name || '').trim()) return a.name.trim();

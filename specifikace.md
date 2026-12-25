@@ -95,7 +95,7 @@ Check-in vypadá jako chat, ale ovládá se tlačítky a krátkými poli. Pro ka
 | Fotbal – trénink | náročnost 1–10, poznámka |
 | Fotbal – zápas | soutěž (liga / pohár / přátelák), soupeř, doma/venku, výsledek, odehrané minuty, inkasované góly (předvyplní se z gólů soupeře), čisté konto (podle inkasovaných), vlastní hodnocení výkonu 1–10, jak ses cítil 1–10 (do 17. 12. 2026 1–5, přepočítané ×2), poznámka |
 | Posilovna | 1–2 screenshoty přehledu z TrainHeroicu najednou (AI vytáhne délku, celkem kg, cviky, série, váhy, časy), náročnost 1–10 |
-| Běh, chůze, kolo, plavání, turistika, jóga | nic, uloží se jedním ťuknutím (náročnost a poznámka jdou doplnit v detailu) |
+| Běh, chůze, kolo, plavání, tenis, jóga | nic, uloží se jedním ťuknutím (náročnost a poznámka jdou doplnit v detailu) |
 | Jiné | název (nebo výběr z běžných aktivit), náročnost 1–10, poznámka |
 
 Potom check-in pokračuje:
