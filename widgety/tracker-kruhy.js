@@ -1,4 +1,4 @@
-// Tracker – kruhy, verze 2026-12-25.1 (Scriptable, malý widget, nebo obdélníkový či kulatý na zamčenou obrazovku)
+// Tracker – kruhy, verze 2026-12-25.2 (Scriptable, malý widget, nebo obdélníkový či kulatý na zamčenou obrazovku)
 // Recovery, délka spánku, výkon spánku a strain z Whoopu ve stylu widgetu Baterie.
 // Obdélníkový na zamčené obrazovce ukáže všechny 4 kroužky vedle sebe. Kulatý ukáže jeden kruh,
 // který vybereš v Parametru widgetu: recovery, spanek, skore nebo strain.
@@ -139,9 +139,9 @@ function ringsOf(data) {
   const x = data.whoop || {};
   const need = x.sleepNeedMin || data.goals.sleepMin;
   return {
-    recovery: { symbol: 'heart.fill', value: has(x.recovery) ? fmtNum(x.recovery) + ' %' : null, fraction: x.recovery / 100, color: has(x.recovery) ? recoveryColor(x.recovery) : C.accent },
+    recovery: { symbol: 'heart.fill', value: has(x.recovery) ? fmtNum(x.recovery) + '%' : null, fraction: x.recovery / 100, color: has(x.recovery) ? recoveryColor(x.recovery) : C.accent },
     spanek: { symbol: 'bed.double.fill', value: has(x.sleepMin) ? Math.floor(x.sleepMin / 60) + ':' + String(x.sleepMin % 60).padStart(2, '0') : null, fraction: x.sleepMin / need, color: new Color('#BF5AF2') },
-    skore: { symbol: 'moon.zzz.fill', value: has(x.sleepPerf) ? fmtNum(x.sleepPerf) + ' %' : null, fraction: x.sleepPerf / 100, color: new Color('#64D2FF') },
+    skore: { symbol: 'moon.zzz.fill', value: has(x.sleepPerf) ? fmtNum(x.sleepPerf) + '%' : null, fraction: x.sleepPerf / 100, color: new Color('#64D2FF') },
     strain: { symbol: 'bolt.fill', value: has(x.strain) ? fmtNum(x.strain, 1) : null, fraction: x.strain / 21, color: C.accent }
   };
 }
@@ -202,9 +202,9 @@ if (lock) {
     const row = w.addStack();
     row.layoutHorizontally();
     if (left) row.addSpacer(left); // s řádkem formy jsou kruhy menší, ať jsou na středu
-    addRing(row, order[i], { size, line: 7, icon: 13, font: 16 });
+    addRing(row, order[i], { size, line: 6, icon: 12, font: 15 });
     row.addSpacer(GAP);
-    addRing(row, order[i + 1], { size, line: 7, icon: 13, font: 16 });
+    addRing(row, order[i + 1], { size, line: 6, icon: 12, font: 15 });
   }
   if (parts.length) {
     w.addSpacer(3);

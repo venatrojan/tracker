@@ -188,7 +188,7 @@ Hranici ranních a večerních suplementů a od kdy postel posílá check-in zm�
 ## Nový vzhled widgetů (25. 12. 2026)
 
 - [ ] Ve Scriptable nahradit obsah skriptů Tracker kruhy a Tracker kroky novou verzí z `widgety/`
-  (velké kruhy přes celý widget, každý svou barvou; kroky jako velký kruh). První řádek skriptu musí mít verzi 2026-12-25.1.
+  (velké kruhy přes celý widget, každý svou barvou; kroky jako velký kruh). První řádek skriptu musí mít verzi 2026-12-25.2 (kroky 2026-12-25.1).
 
 ## E. Whoop (až bude náramek)
 
