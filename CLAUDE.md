@@ -73,7 +73,8 @@ Platí, dokud je Václav nezmění. Při změně uprav i tenhle seznam.
   deepMin, remMin, lightMin, awakeMin, inBedMin, disturbances, sleepCycles, sleepDebtMin, sleepConsistency, respRate, spo2, skinTemp, strain, steps,
   workouts[]` s `zones` (minuty v zónách 0–5), `kj`, `distanceM`), appka je čte přes `whoopFor(datum)`. Spánek a recovery patří ke dni probuzení, strain a kroky k cyklu
   (začátek + 12 h), tréninky ke dni začátku. Tokeny v `trackerSecrets/{uid}` (žádné pravidlo, čtou jen funkce), stav v `meta/whoop`.
-- Check-in se ptá na tréninky z Whoopu delší než `activityMin`, kratší uloží jako „jiné“. Smazaná aktivita z Whoopu
+- Check-in se ptá na tréninky z Whoopu delší než `activityMin`, kratší uloží jako „jiné“. Běžné aktivity (`QUICK_ACTIVITIES`: běh, chůze…)
+  se uloží jedním ťuknutím jako typ `other` s názvem. Smazaná aktivita z Whoopu
   se zapíše do `days.whoopSkip` a už se nenabídne.
 - Whoop v appce: klepnutí na dlaždici Spánek rozbalí fáze, nahoře na Dnešku varování (dech ≥ průměr 14 dní + 1, teplota kůže ≥ +0,5 °C, SpO2 < 94 %, aspoň 7 dní dat),
   zóny v detailu aktivity (`whoopWorkout(a)`), vysoké zóny 4–5 na brankářské kartě, fáze, dluh a konzistence v Týdnu v číslech.

@@ -10,6 +10,8 @@ const ACTIVITY_TYPES = {
   gym: 'Posilovna',
   other: 'Jiné'
 };
+// Běžné aktivity na jedno ťuknutí, ukládají se jako „jiné“ s tímhle názvem
+const QUICK_ACTIVITIES = ['Běh', 'Chůze', 'Kolo', 'Plavání', 'Turistika', 'Jóga'];
 
 const ALCOHOL_TYPES = [['beer', 'Pivo'], ['wine', 'Víno'], ['spirits', 'Panák'], ['other', 'Jiné']];
 const PLACES = [['praha', 'Praha'], ['liberec', 'Liberec'], ['travel', 'Na cestách']];
@@ -107,7 +109,9 @@ const CI_STEPS = {
       const w = whoopPending(ui.date)[0];
       if (w) {
         return `<div class="type-grid">
-          ${Object.entries(ACTIVITY_TYPES).map(([k, l]) => chipHtml('ciWhoopType', w.id, l, false, `data-v="${k}"`)).join('')}
+          ${Object.entries(ACTIVITY_TYPES).filter(([k]) => k !== 'other').map(([k, l]) => chipHtml('ciWhoopType', w.id, l, false, `data-v="${k}"`)).join('')}
+          ${QUICK_ACTIVITIES.map(n => chipHtml('ciWhoopQuick', w.id, n, false, `data-v="${n}"`)).join('')}
+          ${chipHtml('ciWhoopType', w.id, ACTIVITY_TYPES.other, false, 'data-v="other"')}
         </div>`;
       }
       return `${acts.length ? `<div class="stack-8">${acts.map(a => `
@@ -388,6 +392,14 @@ ACTIONS.toggleCi = d => {
 ACTIONS.ciWhoopType = d => {
   const w = whoopPending(ui.date).find(x => x.id === d.k);
   if (w) pushRoute('activity', { draft: whoopDraft(ui.date, w, d.v) });
+};
+// Běžná aktivita se uloží rovnou bez formuláře, náročnost a poznámka jdou doplnit ťuknutím na ni
+ACTIONS.ciWhoopQuick = d => {
+  const w = whoopPending(ui.date).find(x => x.id === d.k);
+  if (!w) return;
+  saveActivity({ ...whoopDraft(ui.date, w, 'other'), name: d.v, intensity: null, note: '' });
+  toast('Uloženo: ' + d.v);
+  render();
 };
 // V den zápasu z rozpisu začne nová aktivita rovnou jako zápas (pokud ještě není uložený)
 ACTIONS.addActivity = () => {

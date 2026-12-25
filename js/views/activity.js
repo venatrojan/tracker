@@ -72,7 +72,7 @@ VIEWS.activity = {
         ${fieldHtml('af_durationMin', 'Délka (min)', numInput('durationMin', a.durationMin))}
         ${fieldHtml('af_totalKg', 'Celkem kg', numInput('totalKg', a.totalKg))}
       </div>` + exercisesHtml(r);
-    if (t === 'other') fields = fieldHtml('af_name', 'Název', textInput('name', a.name)) + intensity + note;
+    if (t === 'other') fields = `<div class="chips">${QUICK_ACTIVITIES.map(n => chipHtml('afName', n, n, a.name === n)).join('')}</div>` + fieldHtml('af_name', 'Název', textInput('name', a.name)) + intensity + note;
     if (t === 'football_match') {
       fields = `
         <div class="stack-8"><span class="t-muted">Soutěž</span>${segHtml('afSet', 'competition', COMPETITIONS, a.competition || null)}</div>
@@ -164,6 +164,8 @@ ACTIONS.afSet = d => {
   r.draft[d.k] = d.k === 'type' || d.k === 'competition' || d.k === 'venue' ? d.v : Number(d.v);
   render();
 };
+
+ACTIONS.afName = d => { currentRoute().draft.name = d.k; render(); };
 
 ACTIONS.exAdd = () => { currentRoute().draft.exText.push({ name: '', sets: '' }); render(); };
 ACTIONS.exRemove = d => { currentRoute().draft.exText.splice(Number(d.i), 1); render(); };
