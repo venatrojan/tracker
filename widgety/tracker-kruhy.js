@@ -1,4 +1,4 @@
-// Tracker – kruhy, verze 2026-12-18.11 (Scriptable, malý widget, nebo obdélníkový či kulatý na zamčenou obrazovku)
+// Tracker – kruhy, verze 2026-12-25.1 (Scriptable, malý widget, nebo obdélníkový či kulatý na zamčenou obrazovku)
 // Recovery, délka spánku, výkon spánku a strain z Whoopu ve stylu widgetu Baterie.
 // Obdélníkový na zamčené obrazovce ukáže všechny 4 kroužky vedle sebe. Kulatý ukáže jeden kruh,
 // který vybereš v Parametru widgetu: recovery, spanek, skore nebo strain.
@@ -140,8 +140,8 @@ function ringsOf(data) {
   const need = x.sleepNeedMin || data.goals.sleepMin;
   return {
     recovery: { symbol: 'heart.fill', value: has(x.recovery) ? fmtNum(x.recovery) + ' %' : null, fraction: x.recovery / 100, color: has(x.recovery) ? recoveryColor(x.recovery) : C.accent },
-    spanek: { symbol: 'bed.double.fill', value: has(x.sleepMin) ? Math.floor(x.sleepMin / 60) + ':' + String(x.sleepMin % 60).padStart(2, '0') : null, fraction: x.sleepMin / need, color: C.accent },
-    skore: { symbol: 'moon.zzz.fill', value: has(x.sleepPerf) ? fmtNum(x.sleepPerf) + ' %' : null, fraction: x.sleepPerf / 100, color: C.accent },
+    spanek: { symbol: 'bed.double.fill', value: has(x.sleepMin) ? Math.floor(x.sleepMin / 60) + ':' + String(x.sleepMin % 60).padStart(2, '0') : null, fraction: x.sleepMin / need, color: new Color('#BF5AF2') },
+    skore: { symbol: 'moon.zzz.fill', value: has(x.sleepPerf) ? fmtNum(x.sleepPerf) + ' %' : null, fraction: x.sleepPerf / 100, color: new Color('#64D2FF') },
     strain: { symbol: 'bolt.fill', value: has(x.strain) ? fmtNum(x.strain, 1) : null, fraction: x.strain / 21, color: C.accent }
   };
 }
@@ -180,17 +180,6 @@ if (lock) {
   w.backgroundColor = C.bg;
   const r = ringsOf(data);
   const order = [r.recovery, r.spanek, r.skore, r.strain];
-  w.setPadding(10, 12, 10, 12);
-  for (let i = 0; i < 4; i += 2) {
-    if (i) w.addSpacer(6);
-    const row = w.addStack();
-    row.layoutHorizontally();
-    row.addSpacer();
-    addRing(row, order[i], { size: 56, line: 6, icon: 12, font: 15 });
-    row.addSpacer(10);
-    addRing(row, order[i + 1], { size: 56, line: 6, icon: 12, font: 15 });
-    row.addSpacer();
-  }
   // forma a trendy HRV a klidového tepu (počítají funkce)
   const x = data.whoop || {};
   const FORM = { fresh: 'Čerstvý', ok: 'Forma OK', high: 'Přetažený' };
@@ -199,8 +188,26 @@ if (lock) {
   if (x.form) parts.push(FORM[x.form]);
   if (x.hrvTrend) parts.push('HRV ' + ARROW[x.hrvTrend]);
   if (x.rhrTrend) parts.push('tep ' + ARROW[x.rhrTrend]);
+  // kruhy vyplní celý widget: velikost se počítá z šířky malého widgetu na daném iPhonu,
+  // bez pružných mezer (ty mají minimální šířku a obsah by přetekl)
+  const sw = Device.screenSize().width;
+  const WS = sw >= 428 ? 170 : sw >= 390 ? 158 : 148;
+  const PAD = 10, GAP = parts.length ? 6 : 10;
+  const avail = WS - 2 * PAD;
+  const size = Math.floor((avail - GAP - (parts.length ? 16 : 0)) / 2); // 16 = řádek formy
+  const left = Math.floor((avail - 2 * size - GAP) / 2);
+  w.setPadding(PAD, PAD, PAD, PAD);
+  for (let i = 0; i < 4; i += 2) {
+    if (i) w.addSpacer(GAP);
+    const row = w.addStack();
+    row.layoutHorizontally();
+    if (left) row.addSpacer(left); // s řádkem formy jsou kruhy menší, ať jsou na středu
+    addRing(row, order[i], { size, line: 7, icon: 13, font: 16 });
+    row.addSpacer(GAP);
+    addRing(row, order[i + 1], { size, line: 7, icon: 13, font: 16 });
+  }
   if (parts.length) {
-    w.addSpacer(4);
+    w.addSpacer(3);
     const t = w.addText(parts.join(' · '));
     t.font = Font.systemFont(11);
     t.textColor = C.muted;

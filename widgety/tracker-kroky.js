@@ -1,4 +1,4 @@
-// Tracker – kroky (Scriptable, malý widget nebo kulatý na zamčenou obrazovku)
+// Tracker – kroky, verze 2026-12-25.1 (Scriptable, malý widget nebo kulatý na zamčenou obrazovku)
 // Kroky z Whoopu a postup k dennímu cíli z Nastavení trackeru.
 // Návod je v NASTAVENI.md, sekce Widgety na ploše.
 
@@ -49,7 +49,7 @@ function errorWidget(w, msg) {
 // ---- konec společné části ----
 
 // pruh nebo kruh postupu
-function progressImage(fraction, round, color, track) {
+function progressImage(fraction, round, color, track, S = 60, L = 5) {
   const f = Math.max(0, Math.min(1, fraction || 0));
   const dc = new DrawContext();
   dc.opaque = false;
@@ -61,7 +61,7 @@ function progressImage(fraction, round, color, track) {
     if (f > 0) bar(Math.max(8, 130 * f), color);
     return dc.getImage();
   }
-  const S = 60, L = 5, r = (S - L) / 2, c = S / 2;
+  const r = (S - L) / 2, c = S / 2;
   dc.size = new Size(S, S);
   dc.setLineWidth(L);
   dc.setStrokeColor(track);
@@ -114,28 +114,29 @@ if (lock) {
   errorWidget(w, data.error);
 } else {
   w.backgroundColor = C.bg;
-  w.setPadding(16, 16, 16, 16);
-  const head = w.addStack();
-  head.centerAlignContent();
-  const icon = head.addImage(SFSymbol.named('figure.walk').image);
-  icon.imageSize = new Size(16, 16);
-  icon.tintColor = C.muted;
-  head.addSpacer(4);
-  const label = head.addText('Kroky');
-  label.font = Font.systemFont(15);
-  label.textColor = C.muted;
-  w.addSpacer();
-  const big = w.addText(steps === null ? '–' : fmtNum(steps));
-  big.font = Font.semiboldSystemFont(34);
+  // velký kruh přes celý widget, velikost podle šířky malého widgetu na daném iPhonu
+  const sw = Device.screenSize().width;
+  const WS = sw >= 428 ? 170 : sw >= 390 ? 158 : 148;
+  const PAD = 10, S = WS - 2 * PAD;
+  w.setPadding(PAD, PAD, PAD, PAD);
+  const done = steps !== null && steps >= goal;
+  const ring = w.addStack();
+  ring.size = new Size(S, S);
+  ring.backgroundImage = progressImage(steps / goal, true, done ? new Color('#30D158') : C.accent, C.track, S, 14);
+  ring.layoutVertically();
+  ring.addSpacer();
+  // svislý stack zarovnává doleva, na střed pomůžou vodorovné řádky s mezerami
+  const centered = () => { const row = ring.addStack(); row.addSpacer(); const inner = row.addStack(); row.addSpacer(); return inner; };
+  const big = centered().addText(steps === null ? '–' : fmtNum(steps));
+  big.font = Font.semiboldSystemFont(28);
   big.textColor = steps === null ? C.muted : C.text;
   big.minimumScaleFactor = 0.6;
   big.lineLimit = 1;
-  const sub = w.addText('cíl ' + fmtNum(goal));
-  sub.font = Font.systemFont(15);
+  const sub = centered().addText('z ' + fmtNum(goal) + ' kroků');
+  sub.font = Font.systemFont(13);
   sub.textColor = C.muted;
-  w.addSpacer(10);
-  const done = steps !== null && steps >= goal;
-  w.addImage(progressImage(steps / goal, false, done ? new Color('#30D158') : C.accent, C.track)).imageSize = new Size(130, 8);
+  sub.lineLimit = 1;
+  ring.addSpacer();
 }
 
 if (config.runsInWidget) Script.setWidget(w);
