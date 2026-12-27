@@ -133,6 +133,13 @@ async function countAiCall(uid) {
   });
 }
 
+// Safari občas z canvas.toDataURL('image/jpeg') vrátí PNG, typ se proto bere z prvních bajtů obrázku
+function sniffImageType(data, fallback) {
+  if (data.startsWith('iVBOR')) return 'image/png';
+  if (data.startsWith('/9j/')) return 'image/jpeg';
+  return fallback;
+}
+
 export const readScreenshot = onCall({ secrets: [ANTHROPIC_API_KEY], timeoutSeconds: 90, memory: '512MiB' }, async req => {
   const uid = requireOwner(req);
   const { kind, image, mediaType } = req.data || {};
@@ -157,7 +164,7 @@ export const readScreenshot = onCall({ secrets: [ANTHROPIC_API_KEY], timeoutSeco
       messages: [{
         role: 'user',
         content: [
-          ...images.map(data => ({ type: 'image', source: { type: 'base64', media_type: mediaType, data } })),
+          ...images.map(data => ({ type: 'image', source: { type: 'base64', media_type: sniffImageType(data, mediaType), data } })),
           { type: 'text', text: typeof cfg.prompt === 'function' ? cfg.prompt({ team, today }) : cfg.prompt }
         ]
       }]
