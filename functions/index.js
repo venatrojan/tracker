@@ -163,7 +163,8 @@ export const readScreenshot = onCall({ secrets: [ANTHROPIC_API_KEY], timeoutSeco
       }]
     });
   } catch (err) {
-    logger.error('Claude API chyba', { kind, status: err.status, message: err.message });
+    logger.error('Claude API chyba', { kind, status: err.status, detail: err.error?.error?.message || err.message });
+    if (err.status === 400) throw new HttpsError('failed-precondition', 'Claude API odmítlo požadavek: ' + (err.error?.error?.message || err.message));
     if (err instanceof Anthropic.RateLimitError) throw new HttpsError('resource-exhausted', 'Claude API je přetížené, zkus to za chvíli.');
     if (err instanceof Anthropic.AuthenticationError) throw new HttpsError('failed-precondition', 'Neplatný API klíč ke Claude.');
     if (err instanceof Anthropic.APIError) throw new HttpsError('unavailable', 'Claude API teď neodpovídá, zkus to znovu.');
@@ -481,7 +482,8 @@ export const weeklySummary = onCall({ secrets: [ANTHROPIC_API_KEY], timeoutSecon
       messages: [{ role: 'user', content: 'Data týdne (JSON):\n' + json }]
     });
   } catch (err) {
-    logger.error('Claude API chyba', { kind: 'week', status: err.status, message: err.message });
+    logger.error('Claude API chyba', { kind: 'week', status: err.status, detail: err.error?.error?.message || err.message });
+    if (err.status === 400) throw new HttpsError('failed-precondition', 'Claude API odmítlo požadavek: ' + (err.error?.error?.message || err.message));
     if (err instanceof Anthropic.RateLimitError) throw new HttpsError('resource-exhausted', 'Claude API je přetížené, zkus to za chvíli.');
     if (err instanceof Anthropic.AuthenticationError) throw new HttpsError('failed-precondition', 'Neplatný API klíč ke Claude.');
     throw new HttpsError('unavailable', 'Claude API teď neodpovídá, zkus to znovu.');
@@ -527,7 +529,8 @@ export const yearSummary = onCall({ secrets: [ANTHROPIC_API_KEY], timeoutSeconds
       messages: [{ role: 'user', content: 'Data roku (JSON):\n' + json }]
     });
   } catch (err) {
-    logger.error('Claude API chyba', { kind: 'year', status: err.status, message: err.message });
+    logger.error('Claude API chyba', { kind: 'year', status: err.status, detail: err.error?.error?.message || err.message });
+    if (err.status === 400) throw new HttpsError('failed-precondition', 'Claude API odmítlo požadavek: ' + (err.error?.error?.message || err.message));
     if (err instanceof Anthropic.RateLimitError) throw new HttpsError('resource-exhausted', 'Claude API je přetížené, zkus to za chvíli.');
     if (err instanceof Anthropic.AuthenticationError) throw new HttpsError('failed-precondition', 'Neplatný API klíč ke Claude.');
     throw new HttpsError('unavailable', 'Claude API teď neodpovídá, zkus to znovu.');
