@@ -218,7 +218,7 @@ K 1. 1. musí běžet všechno, co sbírá data. Přehledy mohou přijít v ledn
 - [x] Notifikace ráno a večer
 - [ ] Ověření: 2–3 dny reálného používání na telefonu před 1. 1.
 - [x] NFC štítky: funkce `nfc` (suplementy, postel Praha / Liberec s notifikací na check-in), hranice v Nastavení, testy (19. 12. 2026)
-- [ ] NFC štítky: nasadit, nastavit Zkratky a vyzkoušet na iPhonu (NASTAVENI.md sekce H)
+- [x] NFC štítky: nasadit, nastavit Zkratky a vyzkoušet na iPhonu (NASTAVENI.md sekce H, ověřeno 27. 12. 2026)
 
 **Fáze 3 – přehledy (leden a dál)**
 

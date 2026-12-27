@@ -12,7 +12,7 @@ Kroky, které musí udělat Václav sám (účty, platby, klíče). Hotové krok
 
 ## Zbývá (fáze 2)
 
-- [ ] NFC štítky: secret `NFC_KEY` a nasazení hotové, postel Liberec ověřená na iPhonu (24. 12. 2026); zbývá suplementy a postel Praha (sekce H).
+- [x] NFC štítky: secret, nasazení, Zkratky a automatizace pro suplementy, postel Praha a Liberec ověřené na iPhonu (27. 12. 2026).
 
 Kód je v repu (`functions/` = Cloud Functions, frontend volá funkce v regionu `europe-west1`).
 Klíče nikdy neposílej do chatu ani do repa, jen do Firebase secrets.
@@ -167,7 +167,7 @@ postel Praha, postel Liberec.
   curl -i "https://europe-west1-kavovy-denik-b303c.cloudfunctions.net/nfc?typ=supp&klic=spatny"   # má vrátit 401
   ```
   Kdyby adresa nefungovala, správnou ukáže výpis po nasazení nebo Firebase konzole → Functions → `nfc`.
-- [ ] Zkratka pro každý štítek (Zkratky → Zkratky → + vpravo nahoře), pojmenuj ji např. „NFC suplementy“:
+- [x] Zkratka pro každý štítek (Zkratky → Zkratky → + vpravo nahoře), pojmenuj ji např. „NFC suplementy“:
   1. Přidat akci **Získat obsah URL**. Do URL vlož
      `https://europe-west1-kavovy-denik-b303c.cloudfunctions.net/nfc?typ=supp`
      (pro postel `typ=postel_praha` nebo `typ=postel_liberec`).
@@ -175,11 +175,11 @@ postel Praha, postel Liberec.
      hodnota `Bearer ` a za mezeru tvůj klíč.
   3. Přidat akci **Zobrazit oznámení**, do textu vložit proměnnou **Obsah URL**.
   4. Hotovo. Stejně udělej „NFC postel Praha“ a „NFC postel Liberec“.
-- [ ] Automatizace pro každý štítek (Zkratky → Automatizace → + → **NFC**):
+- [x] Automatizace pro každý štítek (Zkratky → Automatizace → + → **NFC**):
   1. Vedle Štítek NFC ťukni na **Skenovat** a přilož iPhone ke štítku, pojmenuj ho (Suplementy, Postel Praha, Postel Liberec).
   2. Zvol **Spustit hned** a vypni **Upozornit při spuštění**.
   3. Další → vyber zkratku (NFC suplementy…).
-- [ ] Ťuknout na každý štítek: přijde oznámení („Ranní suplementy odškrtnuty“, „Spíš v Liberci“) a v appce se to propíše.
+- [x] Ťuknout na každý štítek: přijde oznámení („Ranní suplementy odškrtnuty“, „Spíš v Liberci“) a v appce se to propíše.
   Postel po 20:00 bez uloženého check-inu pošle i notifikaci Check-in, která otevře check-in.
   Když přijde chyba typu „Nepovedlo se…“, zkus to znovu (offline se nic neukládá).
 
