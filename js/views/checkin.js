@@ -202,6 +202,7 @@ const CI_STEPS = {
         const r = st.data;
         const apps = (r.apps || []).slice(0, 8).map(a => a.name + ' ' + a.minutes + ' min').join(', ');
         return `${r.period === 'week' ? '<p class="t-danger">Vypadá to na týdenní přehled, zkontroluj čísla.</p>' : ''}
+          ${screenHiddenWeb(r) ? '<p class="t-danger">Kategorie Other je vysoká, může v ní být web trackeru. Nahraj i seznam appek, nebo celkový čas uprav.</p>' : ''}
           <div class="grid-2">
             ${fieldHtml('stSocial', 'Sociální sítě (limit ' + fmtNum(store.settings.goals.socialMin) + ' min)', `<input id="stSocial" class="input t-mono" type="text" inputmode="numeric" value="${esc(r.socialMin ?? '')}">`)}
             ${fieldHtml('stTotal', 'Celkem (min)', `<input id="stTotal" class="input t-mono" type="text" inputmode="numeric" value="${esc(r.totalMin ?? '')}">`)}
@@ -484,12 +485,25 @@ function screenTotal(r) {
   return est ? Math.min(rest, est) : rest;
 }
 
+// Sociální sítě: kategorie Social / Sociální sítě (Véna ji bere celou, i s Messages a Whoopem), bez ní součet appek
+function screenSocial(r) {
+  const social = (r.categories || []).find(c => /^(social|sociální sítě)$/i.test(c.name.trim()));
+  return social ? social.minutes : r.socialMinutes;
+}
+
+// Web trackeru iOS řadí do Other. Bez seznamu appek ho nejde odečíst, tak se aspoň upozorní.
+function screenHiddenWeb(r) {
+  if ((r.apps || []).some(a => /venatrojan\.github\.io/i.test(a.name))) return false;
+  const other = (r.categories || []).find(c => /^(other|ostatní|jiné)$/i.test(c.name.trim()));
+  return !!other && other.minutes >= 60;
+}
+
 async function uploadScreenTime(ci, files) {
   ci.st = { phase: 'loading' };
   render();
   try {
     const r = await readScreenshot('screentime', files);
-    ci.st = { phase: 'review', data: { socialMin: r.socialMinutes, totalMin: screenTotal(r), apps: r.apps, categories: r.categories, period: r.period, source: 'screenshot' } };
+    ci.st = { phase: 'review', data: { socialMin: screenSocial(r), totalMin: screenTotal(r), apps: r.apps, categories: r.categories, period: r.period, source: 'screenshot' } };
   } catch (err) {
     ci.st = { phase: 'idle', error: callErrorText(err) };
   }
