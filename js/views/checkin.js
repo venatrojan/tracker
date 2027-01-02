@@ -467,15 +467,28 @@ ACTIONS.ciSave = () => {
   switchRoot('today');
 };
 
+// iOS do celku přičítá i hodiny, kdy telefon nikdo nepoužíval (web trackeru a Kávového deníku na pozadí,
+// nebo šedé hodiny bez appky). Celek se proto odhadne ze součtu appek nebo kategorií bez venatrojan.github.io,
+// vyšší z obou (seznam appek bývá useknutý), a nikdy nepřekročí celek z iOS. Weby (název s tečkou) se do součtu
+// appek nepočítají, jejich čas je už v Safari.
+function screenTotal(r) {
+  const sum = list => list.reduce((s, a) => s + (Number(a.minutes) || 0), 0);
+  const apps = r.apps || [];
+  const own = sum(apps.filter(a => /venatrojan\.github\.io/i.test(a.name)));
+  const appsMin = sum(apps.filter(a => !/\.[a-z]{2,}$/i.test(a.name.trim())));
+  const catsMin = Math.max(0, sum(r.categories || []) - own);
+  const est = Math.max(appsMin, catsMin);
+  if (r.totalMinutes === null) return est || null;
+  const rest = Math.max(0, r.totalMinutes - own);
+  return est ? Math.min(rest, est) : rest;
+}
+
 async function uploadScreenTime(ci, files) {
   ci.st = { phase: 'loading' };
   render();
   try {
     const r = await readScreenshot('screentime', files);
-    // iOS připisuje webu venatrojan.github.io (tracker + Kávový deník) i čas na pozadí, proto se od celku odečte
-    const own = (r.apps || []).filter(a => /venatrojan\.github\.io/i.test(a.name)).reduce((sum, a) => sum + a.minutes, 0);
-    const totalMin = r.totalMinutes === null ? null : Math.max(0, r.totalMinutes - own);
-    ci.st = { phase: 'review', data: { socialMin: r.socialMinutes, totalMin, apps: r.apps, categories: r.categories, period: r.period, source: 'screenshot' } };
+    ci.st = { phase: 'review', data: { socialMin: r.socialMinutes, totalMin: screenTotal(r), apps: r.apps, categories: r.categories, period: r.period, source: 'screenshot' } };
   } catch (err) {
     ci.st = { phase: 'idle', error: callErrorText(err) };
   }
