@@ -473,7 +473,8 @@ ACTIONS.ciSave = () => {
 // appek nepočítají, jejich čas je už v Safari.
 function screenTotal(r) {
   const sum = list => list.reduce((s, a) => s + (Number(a.minutes) || 0), 0);
-  const apps = r.apps || [];
+  const cats = new Set((r.categories || []).map(c => c.name.trim().toLowerCase()));
+  const apps = (r.apps || []).filter(a => !cats.has(a.name.trim().toLowerCase())); // řádky kategorií nejsou appky
   const own = sum(apps.filter(a => /venatrojan\.github\.io/i.test(a.name)));
   const appsMin = sum(apps.filter(a => !/\.[a-z]{2,}$/i.test(a.name.trim())));
   const catsMin = Math.max(0, sum(r.categories || []) - own);
