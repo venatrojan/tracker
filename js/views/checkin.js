@@ -472,7 +472,10 @@ async function uploadScreenTime(ci, files) {
   render();
   try {
     const r = await readScreenshot('screentime', files);
-    ci.st = { phase: 'review', data: { socialMin: r.socialMinutes, totalMin: r.totalMinutes, apps: r.apps, categories: r.categories, period: r.period, source: 'screenshot' } };
+    // iOS připisuje webu venatrojan.github.io (tracker + Kávový deník) i čas na pozadí, proto se od celku odečte
+    const own = (r.apps || []).filter(a => /venatrojan\.github\.io/i.test(a.name)).reduce((sum, a) => sum + a.minutes, 0);
+    const totalMin = r.totalMinutes === null ? null : Math.max(0, r.totalMinutes - own);
+    ci.st = { phase: 'review', data: { socialMin: r.socialMinutes, totalMin, apps: r.apps, categories: r.categories, period: r.period, source: 'screenshot' } };
   } catch (err) {
     ci.st = { phase: 'idle', error: callErrorText(err) };
   }
