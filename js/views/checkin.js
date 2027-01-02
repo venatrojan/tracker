@@ -202,7 +202,7 @@ const CI_STEPS = {
         const r = st.data;
         const apps = (r.apps || []).slice(0, 8).map(a => a.name + ' ' + a.minutes + ' min').join(', ');
         return `${r.period === 'week' ? '<p class="t-danger">Vypadá to na týdenní přehled, zkontroluj čísla.</p>' : ''}
-          ${screenHiddenWeb(r) ? '<p class="t-danger">Kategorie Other je vysoká, může v ní být web trackeru. Nahraj i seznam appek, nebo celkový čas uprav.</p>' : ''}
+          ${screenWebWarning(r) ? `<p class="t-danger">${screenWebWarning(r)}</p>` : ''}
           <div class="grid-2">
             ${fieldHtml('stSocial', 'Sociální sítě (limit ' + fmtNum(store.settings.goals.socialMin) + ' min)', `<input id="stSocial" class="input t-mono" type="text" inputmode="numeric" value="${esc(r.socialMin ?? '')}">`)}
             ${fieldHtml('stTotal', 'Celkem (min)', `<input id="stTotal" class="input t-mono" type="text" inputmode="numeric" value="${esc(r.totalMin ?? '')}">`)}
@@ -480,9 +480,9 @@ function screenTotal(r) {
   const appsMin = sum(apps.filter(a => !/\.[a-z]{2,}$/i.test(a.name.trim())));
   const catsMin = Math.max(0, sum(r.categories || []) - own);
   const est = Math.max(appsMin, catsMin);
-  if (r.totalMinutes === null) return est || null;
+  if (r.totalMinutes === null) return est ? Math.round(est) : null;
   const rest = Math.max(0, r.totalMinutes - own);
-  return est ? Math.min(rest, est) : rest;
+  return Math.round(est ? Math.min(rest, est) : rest);
 }
 
 // Sociální sítě: kategorie Social / Sociální sítě (Véna ji bere celou, i s Messages a Whoopem), bez ní součet appek
@@ -492,10 +492,13 @@ function screenSocial(r) {
 }
 
 // Web trackeru iOS řadí do Other. Bez seznamu appek ho nejde odečíst, tak se aspoň upozorní.
-function screenHiddenWeb(r) {
-  if ((r.apps || []).some(a => /venatrojan\.github\.io/i.test(a.name))) return false;
+// Detail Other neukazuje datum: když je web vyšší než celé Other, je detail nejspíš z jiného dne.
+function screenWebWarning(r) {
+  const web = (r.apps || []).find(a => /venatrojan\.github\.io/i.test(a.name));
   const other = (r.categories || []).find(c => /^(other|ostatní|jiné)$/i.test(c.name.trim()));
-  return !!other && other.minutes >= 60;
+  if (!other) return '';
+  if (!web) return other.minutes >= 60 ? 'Kategorie Other je vysoká, může v ní být web trackeru. Nahraj i seznam appek, nebo celkový čas uprav.' : '';
+  return web.minutes > other.minutes ? 'Web trackeru má víc času než celé Other, detail je asi z jiného dne. Zkontroluj celkový čas.' : '';
 }
 
 async function uploadScreenTime(ci, files) {
